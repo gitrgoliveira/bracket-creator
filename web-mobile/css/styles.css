@@ -209,8 +209,7 @@
   --yellow-100: #fef9c3;
   --amber-300: #fcd34d;
   --amber-400: #fbbf24;
-  --amber-600: #d97706;
-  --amber-700: #b45309;    /* the announcement banner's dark stop; same value as --warn today */
+  --amber-700: #b45309;    /* the announcement banner; same value as --warn today */
   --gold: #d4af37;         /* the awards view's place accents: 1st, 2nd and 3rd */
   --silver: #c0c0c0;
   --bronze: #cd7f32;
@@ -228,7 +227,6 @@
   --aka-tint-border: #f5d6d6;
   --aka-muted: #ad4e58;    /* a queued bout's Aka name: 4.8:1 on the card, lighter than --red */
   --red-tint: #f2e2e4;     /* the dropped-connection banner */
-  --red-600: #dc2626;
   --red-600-a03: rgba(220, 38, 38, 0.03);
   --red-600-a06: rgba(220, 38, 38, 0.06);
   --red-600-a08: rgba(220, 38, 38, 0.08);
@@ -260,13 +258,11 @@
   --white-a14: rgba(255, 255, 255, 0.14);
   --white-a15: rgba(255, 255, 255, 0.15);
   --white-a16: rgba(255, 255, 255, 0.16);
-  --white-a18: rgba(255, 255, 255, 0.18);
   --white-a20: rgba(255, 255, 255, 0.2);
   --white-a25: rgba(255, 255, 255, 0.25);
   --white-a28: rgba(255, 255, 255, 0.28);
   --white-a30: rgba(255, 255, 255, 0.3);
   --white-a40: rgba(255, 255, 255, 0.4);
-  --white-a50: rgba(255, 255, 255, 0.5);
   --white-a75: rgba(255, 255, 255, 0.75);
   --white-a78: rgba(255, 255, 255, 0.78);
   --white-a80: rgba(255, 255, 255, 0.8);
@@ -1335,6 +1331,7 @@ a:hover {
    aria-disabled .btn uses, with --ink-3 ink. Without it a locked field looked
    exactly like an editable one and a tap did nothing. */
 .input:disabled,
+.input[aria-disabled="true"],
 .textarea:disabled,
 .select:disabled,
 .field__input:disabled {
@@ -3116,7 +3113,7 @@ a:hover {
 
 /* ---------- Auth modal ---------- */
 .auth {
-  width: 380px;
+  width: min(380px, 100%);
   padding: 32px;
 }
 
@@ -3466,6 +3463,27 @@ a:hover {
   border-radius: calc(var(--r-lg) - 2px) calc(var(--r-lg) - 2px) 0 0;
 }
 
+/* A called match: the same band in amber, "Called to court", never the navy of
+   a match on court. The band lies over the card's top border and takes the
+   card's own corner radius, so the two share one curve and no hairline shows
+   between them; its padding gives back the 2px it covers. */
+.wl-hero--called {
+  border-color: var(--warn);
+  border-width: 2px;
+}
+.wl-hero__called {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -2px -2px 0;
+  padding: 10px 18px 8px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--warn);
+  color: var(--accent-fg);
+  font-size: 14px;
+  font-weight: 800;
+}
+
 .wl-hero__body {
   padding: 14px 16px 16px;
 }
@@ -3602,6 +3620,16 @@ button.wl-hero__sides--btn {
   font-weight: 700;
   opacity: 0.7;
 }
+/* The label and, on a called match, the Called mark beside it. The mark sits
+   next to the label and never inside it, since the label's fade would take the
+   mark with it. The negative margin keeps the line the label's own height. */
+.my-match__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.my-match__head .called-mark { margin: -2px 0; }
 
 .my-match__name {
   font-size: 28px;
@@ -3642,6 +3670,11 @@ button.wl-hero__sides--btn {
   opacity: 0.7;
   font-size: 10px;
 }
+
+/* A projected time is --warn on a light surface, which reads about 2.4:1 on
+   this navy card, so here it takes the card's own text colour. Its ~ still
+   says it is a projection. */
+.my-match .pace-projected { color: inherit; }
 
 /* The opponent card on the competition page's "your next match" block
    (viewer_competition.jsx, a plain <div>). The home watchlist used to mount
@@ -5560,6 +5593,7 @@ tbody .kq-row .kq-name {
      row to 44px tall under coarse pointer, so flooring the picker costs no
      extra row height. */
   .score-edit-row__court--btn {
+    min-width: 44px;
     min-height: 44px;
   }
   .page-head__actions .input {
@@ -5875,6 +5909,8 @@ tbody .kq-row .kq-name {
 /* ---------- Tournament-wide schedule (court swimlanes) ---------- */
 .tw-sched {
   display: grid;
+  /* Without it a long competition name in the filter widens the whole page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -6612,6 +6648,19 @@ tbody .kq-row .kq-name {
 }
 @media (pointer: coarse) {
   .scoring-shortcut-hint { display: none; }
+}
+
+/* The letter-key switch above each list of the keys (letter_keys.jsx). It stays
+   on a touch screen, where the lists hide. Its own width, so a tap beside it in
+   a stretched footer turns nothing off. */
+.letter-keys-switch {
+  width: fit-content;
+  margin-inline: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+@media (pointer: coarse) {
+  .letter-keys-switch { min-height: 44px; }
 }
 
 /* mp-gmcg layout (critique P2): the nav-variant footer stacks its content
@@ -8796,6 +8845,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    exists (display_lobby.jsx), so an unscored encounter's "vs" still reads as
    the quiet separator the individual rows show. */
 .lobby-cell .lobby-score { color: var(--ink); font-size: 1.9vh; font-weight: 700; }
+/* A called match's small line above the names: the Called mark, then the pool
+   and time. The line keeps the height it has without the mark, so no other
+   shiaijo's rows move when a call is made, and long text is cut before the
+   mark is. */
+.lobby-meta { display: flex; align-items: center; gap: 0.8vh; height: 1.5em; line-height: 1.5; }
+.lobby-meta__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The competitor-number chip is sized in em, so it tracked the name's 13px
    base and never got a TV bump like every other scoreboard token
    (.msb-row/.msb-name/.msb-slot/.msb-vs/.msb-lab all have one). Routing
@@ -8881,7 +8936,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .league-matrix__cell[role="button"]:hover { filter: brightness(0.92); }
 .league-matrix__cell[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-.league-matrix__win { color: var(--ok); }
+.league-matrix__win { color: var(--ok-ink); }
 .league-matrix__loss { color: var(--danger); }
 /* Draw = neutral ippon letters (no win/loss hue). Plain text, never underlined:
    an underline reads as a hyperlink on static data. The draw is already the
@@ -8906,8 +8961,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   border-radius: 3px;
   font-weight: 700;
 }
-.league-matrix__legend-item--win { color: var(--ok); background: var(--ok-a10); }
-.league-matrix__legend-item--loss { color: var(--red-600); background: var(--red-600-a08); }
+.league-matrix__legend-item--win { color: var(--ok-ink); background: var(--ok-a10); }
+.league-matrix__legend-item--loss { color: var(--danger); background: var(--red-600-a08); }
 .league-matrix__legend-item--draw { color: var(--ink-2); background: var(--bg-2); }
 
 /* ---------- FoulCounter (Individual Scoring) ---------- */
@@ -9452,6 +9507,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   font-weight: 600;
 }
 .editor-modal__title {
+  /* The host's chip ("Now") stands clear of the time before it. */
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
@@ -10170,9 +10230,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 
 /* Announcement Banner card - Feature mp-h60 / mp-udb */
 .announcement-banner {
-  /* A designed amber-600 to amber-700 pair, both their own tokens rather than
-     --warn for the dark stop, so the two never drift apart if --warn moves. */
-  background: linear-gradient(135deg, var(--amber-600), var(--amber-700));
+  /* Its own token rather than --warn, so it stays put if --warn moves. White
+     reads 5:1 on it; no lighter amber reaches 4.5:1. */
+  background: var(--amber-700);
   color: var(--accent-fg);
   padding: 10px 16px;
   display: flex;
@@ -10220,7 +10280,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 .announcement-banner__badge {
-  background: var(--white-a18);
+  /* A darker fill: a white one lifts the banner too far for the white 11px text. */
+  background: var(--black-a20);
   border: 1px solid var(--white-a25);
   color: var(--accent-fg);
   font-size: 11px;
@@ -10255,7 +10316,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .ann-bell-btn {
   background: transparent;
   border: none;
-  color: var(--white-a50);
+  color: var(--white-a85);
   cursor: pointer;
   padding: 4px 6px;
   border-radius: 4px;
@@ -10267,6 +10328,16 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .ann-bell-btn:hover { color: var(--white-a90); background: var(--white-a10); }
 .ann-bell-btn--on { color: var(--white-a95); }
 .ann-bell-btn--denied { opacity: 0.35; cursor: default; }
+/* A touch screen gets 44px targets side by side, reaching into the card's own
+   padding, and the bell's into the time left beside it (which takes no tap), so
+   the message keeps its width and the card is no taller, on a narrow phone too. */
+@media (pointer: coarse) {
+  .announcement-banner__meta { gap: 0; }
+  .announcement-banner__dismiss,
+  .ann-bell-btn { min-width: 44px; min-height: 44px; margin: -10px 0; }
+  .ann-bell-btn { margin-left: -8px; }
+  .announcement-banner__dismiss { margin-right: -16px; }
+}
 
 @media (max-width: 480px) {
   .announcement-overlay {
@@ -10320,12 +10391,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   flex-shrink: 0;
 }
 
+/* Wraps, never cut: the shiaijo to go to is its last word. */
 .match-alert-banner__text {
   font-size: 13px;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .match-alert-banner__actions {
@@ -10425,6 +10496,24 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 
 /* up-next: tiny muted note in the header (NOT a big badge) */
 .tvd-upnext-note { font: 700 2.2vh/1 var(--font-strong); color: var(--tv-gold-a85); }
+
+/* A row of the TV individual board: the score row with room round it. That
+   room is the first thing to go when the rows do not fit, so every row of a
+   full board stays on screen: one below the edge can hide a called or running
+   match. The padding that stays keeps the called box's edge off the slots. */
+.tvd-indiv-row {
+  flex: 0 1 calc(2.4vh + 8vh * var(--msb-scale, 1));
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 0.3vh 1.5vw;
+}
+.tvd-indiv-row .msb-row { padding-block: 0; }
+
+/* A called match in the board's lists (a row, a Next or Up next pair): a yellow
+   box with an amber edge, in place of the word Called (operator ruling). The
+   edge is drawn inside and a pair gives its padding back as margin, so nothing
+   grows or moves when a match is called. */
+.tvd-called { background: var(--yellow-100); box-shadow: inset 0 0 0 0.3vh var(--warn); }
+.tvd-called--pair { border-radius: 0.6vh; padding: 0.7vh 0.8vw; margin: -0.7vh -0.8vw; }
 
 /* ---------- Sponsor strip (mp-c38) ----------
    Viewer home ONLY (the TV/lobby display surfaces intentionally omit
@@ -11169,6 +11258,55 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .upload-failed__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .upload-failed__close { flex-shrink: 0; }
 
+/* ---------- Called mark (CalledMark, called_mark.jsx) ----------
+   A match called to its shiaijo and not yet started: the megaphone of "Call to
+   court" and the word, in the amber of something to do next (DESIGN.md), never
+   the navy of a running match, and never moving. One look on every screen;
+   only its size changes. Where a screen places it is with that screen's own
+   rules. */
+.called-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--warn);
+  border-radius: 4px;
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.called-mark svg { width: 13px; height: 13px; }
+/* The TV board, sized by the screen like the rest of it. */
+.called-mark--tv {
+  gap: 0.8vh;
+  padding: 0.2vh 1.2vh 0.2vh 0.9vh;
+  border-width: 0.25vh;
+  border-radius: 0.6vh;
+  font-size: 2.2vh;
+  line-height: 2.6vh;
+}
+.called-mark--tv svg { width: 2.2vh; height: 2.2vh; }
+/* The lobby screen: larger than the small line it starts. */
+.called-mark--lobby {
+  gap: 0.6vh;
+  padding: 0 0.9vh 0 0.7vh;
+  border-radius: 0.5vh;
+  font-size: 1.7vh;
+  line-height: 2vh;
+}
+.called-mark--lobby svg { width: 1.7vh; height: 1.7vh; }
+/* Phone rows: smaller, so a called row is as tall as the others. */
+.vsched-item__head .called-mark { margin: -2px 0; padding: 0 4px; font-size: 11px; line-height: 14px; }
+.slot-lbl .called-mark,
+.tw-match--by-side .called-mark { font-size: 11px; line-height: 14px; }
+.slot-lbl .called-mark { margin-left: -1px; }
+/* The Schedule page's row gives it a line of its own under the place in the
+   queue. */
+.tw-match--by-side .called-mark { display: flex; width: fit-content; margin-top: 2px; }
 
 /* ── Shiaijo operator console (Direction C, mp-c2yr) ──────────────────────
    Two-column: queue (left ~40%) + inline scoring & context (right). Stacks
@@ -11404,17 +11542,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   display: flex; flex-direction: column; gap: 12px;
 }
 /* Inside the queue's own frame the cards flatten to rows (one containment
-   layer): the resting border and shadow go, the called-state ring stays. */
+   layer): the border and shadow go. */
 .shiaijo__queue .shiaijo-upnext__card {
   border-color: transparent;
   box-shadow: none;
   padding: 12px 0;
-}
-/* The called-state ring itself comes from .shiaijo-upnext__card.is-called
-   below (later in source, same specificity as the flattening rule above);
-   only the padding needs restoring so the ring has an inset. */
-.shiaijo__queue .shiaijo-upnext__card.is-called {
-  padding: 12px 14px;
 }
 .shiaijo__queue .shiaijo-qrow {
   border: 0;
@@ -11428,14 +11560,51 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   font-size: 13px;
   color: var(--ink-3);
 }
-.shiaijo-upnext__card.is-called {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+/* The line above the names: the time and competition (one child, so this row
+   does not space its words apart), then the Called mark and its undo. It wraps
+   rather than cutting the time off. Where a match can be called, the mark and
+   undo hold their room before the call (CalledState), so a call changes no
+   line and the buttons below do not move under a second tap. */
+.shiaijo-upnext__time {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+  min-height: 20px;
+  font-size: 12px; color: var(--ink-2); font-weight: 600;
 }
-.shiaijo-upnext__time { font-size: 12px; color: var(--ink-2); font-weight: 600; }
+/* The Called mark and Undo call, at the right end of that line, on the Next
+   card and on each queue row. */
+.called-state { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.called-undo {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.called-undo:hover { color: var(--accent-strong); }
+.called-undo:active { color: var(--ink-1); }
+.called-undo:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.called-undo:disabled { color: var(--ink-3); cursor: not-allowed; }
+/* A touch screen gets the full 44px target without a taller line. */
+@media (pointer: coarse) {
+  .called-undo::after { content: ""; position: absolute; inset: -13px -10px; }
+}
+/* "Call to court" and "Call again" take the same width, so the arrow beside the
+   button does not slide under a second tap. */
+.call-label { display: inline-grid; justify-items: start; }
+.call-label::after { content: "Call to court"; height: 0; overflow: hidden; visibility: hidden; }
 .shiaijo-upnext__actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .shiaijo-upnext__actions .btn { display: inline-flex; align-items: center; gap: 6px; }
 .shiaijo-upnext__hint { font-size: 12px; color: var(--ink-2); line-height: 1.4; }
+/* The sentence under the Next card's buttons keeps two lines, so a call or its
+   undo, which changes the sentence, does not move the queue below. */
+.shiaijo-upnext__hint--state { min-height: 2.8em; }
 /* Next is another competition's match: its Start switches the console first. */
 .shiaijo-upnext__hint--other { color: var(--ink-1); font-weight: 600; margin-bottom: 2px; }
 .shiaijo-qrow__reason { font-size: 12px; color: var(--ink-2); line-height: 1.4; margin-top: 8px; }
@@ -11462,14 +11631,16 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 /* ↑/↓ reorder arrows: square, monospace-centred glyph so the arrow sits true. */
 .shiaijo-row__move { padding: 2px 7px; font-size: 12px; line-height: 1; min-width: 26px; text-align: center; }
 
-/* Touch devices: the Score / ↑ / ↓ controls must each meet the 44px target
-   (DESIGN.md §6 / Principle 4). The base .btn coarse rule already floors
-   height; we floor width too and widen the gap so the controls don't crowd
-   into a mis-tappable cluster. They sit on their own line, so there's room. */
+/* Touch devices: the Score / ↑ / ↓ controls and the Next card's ↓ must each
+   meet the 44px target (DESIGN.md §6 / Principle 4). The base .btn coarse rule
+   already floors height; we floor width too and widen the gap so the controls
+   don't crowd into a mis-tappable cluster. They sit on their own line, so
+   there's room. */
 @media (pointer: coarse) {
   .shiaijo-qrow__actions { gap: 10px; }
   .shiaijo-row__pick,
-  .shiaijo-row__move {
+  .shiaijo-row__move,
+  .shiaijo-upnext__move {
     min-width: 44px;
     min-height: 44px;
   }
@@ -11521,12 +11692,15 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   padding: 1px 6px;
 }
 .shiaijo-pending .section-title { color: var(--ink-2); }
+/* As .shiaijo-upnext__time: wraps when the time and the Called mark do not
+   fit, the same with and without a call. A long competition name wraps too:
+   cutting it would lose the match number after it. */
 .shiaijo-qrow__top {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px;
+  min-height: 20px;
   font-size: 12px;
 }
-.shiaijo-qrow__time { font-weight: 600; color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shiaijo-qrow__state { font-family: var(--font-mono); font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.shiaijo-qrow__time { font-weight: 600; color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
 /* Matchup: two equal name columns flanking the centre "vs", names hug centre. */
 .shiaijo-qrow__match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 /* Tinted side cells (bc-sccl). The two halves are already equal: the parent
@@ -11566,6 +11740,69 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .shiaijo-qrow__pts--aka { justify-content: flex-start; border-radius: 0 6px 6px 0; }
 .shiaijo-qrow__result .side-pts { margin-left: 0; padding-left: 0; }
 .shiaijo-qrow__result .shiaijo-qrow__vs { font-size: inherit; color: var(--ink); }
+
+/* The console's keyboard highlight: a frame drawn in the row's own margin, so
+   nothing moves, with the keys drawn on the buttons they press (.keycap), so
+   it never rests on colour. Its scroll margin keeps a match the keys scroll to
+   clear of the topbar and the control bar above it, and of the screen's bottom
+   edge. */
+.is-key-target {
+  position: relative;
+  scroll-margin-top: calc(var(--topbar-stack-h, 0px) + var(--court-control-h, 0px) + 12px);
+  scroll-margin-bottom: 12px;
+}
+.is-key-target::before {
+  content: "";
+  position: absolute;
+  inset: 0 -10px;
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.shiaijo__queue .shiaijo-qrow.is-key-target { border-bottom-color: transparent; }
+.keycap {
+  display: inline-block;
+  margin: 0 1px;
+  padding: 1px 5px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+}
+.btn .keycap { margin: -2px 0 -2px 4px; }
+/* While a button or field has the focus, or a dialog, question or explanation is
+   open, the keys are off: the drawn keys fade but keep their space, so the
+   button under the pointer does not shrink. */
+.keys-off .btn .keycap { opacity: 0.4; }
+/* The letter-key switch and the line under the Queue heading that names the
+   keys, or says they are off. The negative margin takes back part of the queue
+   column's own gap. */
+.queue-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 -20px;
+}
+/* View only: the notice under it needs the room. */
+.queue-keys--view { margin-bottom: -4px; }
+.queue-keys .letter-keys-switch { margin-inline: 0; }
+.queue-shortcut-hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  position: relative;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-3);
+}
+@media (pointer: coarse) {
+  .queue-shortcut-hint, .btn .keycap { display: none; }
+}
 
 .shiaijo-context__toggle {
   background: none; border: 0; cursor: pointer; width: 100%; text-align: left;

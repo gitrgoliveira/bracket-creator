@@ -34,7 +34,7 @@ Only waiting matches whose two competitors are known count: a knockout match sti
 - Where none of the waiting matches on that shiai-jo has a time, a waiting match moved there loses its time and joins them at the end of the queue. A running match moved there keeps its time and goes ahead of them.
 - Where the shiai-jo has no waiting match, a moved match keeps its own time.
 
-A court console may have announced an active call to the shiai-jo for a waiting match. Moving that match brings the announcement down automatically while that console stays open. Moving a waiting match back to its previous shiai-jo places it last in the queue rather than restoring its old position. To reorder it, use the up and down arrows on the court console or edit the match's time on the schedule page. The arrows swap the times of two neighbouring matches, so they cannot pass a match with the same time or one from another day. The console says so, and the schedule page is the way there. A running match moved by mistake can be started again on the new shiai-jo. You can also move it back and start it from the queue: it is now waiting, so it goes last.
+Moving a [called](#call-a-match-to-the-shiai-jo) match ends its call, so call it again from its new shiai-jo. The banner comes down too, while a court console that showed the match as called stays open. Moving a waiting match back to its previous shiai-jo places it last in the queue rather than restoring its old position. To reorder it, use the up and down arrows on the court console or edit the match's time on the schedule page. The arrows swap the times of two neighbouring matches, so they cannot pass a match with the same time or one from another day. The console says so, and the schedule page is the way there. A running match moved by mistake can be started again on the new shiai-jo. You can also move it back and start it from the queue: it is now waiting, so it goes last.
 
 A match may be started on another device before your move reaches the server. The move is then refused, with an on-screen notice explaining that the match was started. To stop it and place it first on the new shiai-jo, move it again from the schedule page, the **Scores** tab or the **Bracket** tab. Those ask first. An operator may also confirm stopping a running match that had already stopped before the move arrived. The match then moves anyway, with no second question. A waiting match goes last in the queue. A finished match keeps its result and time and only changes shiai-jo.
 
@@ -45,7 +45,7 @@ Each shiai-jo is run by one device (a tablet or a laptop) at a time. Of the cour
 | The bar | What it means | What you can do |
 |---|---|---|
 | Green, a tick: "**In control** This device runs shiaijo A." | This tab runs the shiai-jo. | Everything, as usual. |
-| Dark grey, an eye: "**View only** An iPad runs shiaijo A. Last active 2 min ago." and **Take control** | Another tablet or laptop runs it. | Watch the matches only. Starting, scoring, finishing, decisions, **Correct**, the queue order, court moves, **Send back to queue**, the lineups and new court calls are greyed out, and a line above each greyed-out part says why, for example "View only: an iPad runs shiaijo A." |
+| Dark grey, an eye: "**View only** An iPad runs shiaijo A. Last active 2 min ago." and **Take control** | Another tablet or laptop runs it. | Watch the matches only. Starting, scoring, finishing, decisions, **Correct**, the queue order, court moves, **Send back to queue**, the lineups and new court calls are greyed out, and a line above each greyed-out part says why, for example "View only: an iPad runs shiaijo A." A called match still shows **Called**, without **Undo call**. |
 | Dark grey, an eye: "**View only** Another tab on this device runs shiaijo A. Last active 2 min ago. Results queued on this device still count." and **Take control** | This device runs it, from another tab: one left open, one that crashed, or a new one the home screen icon opened. | Watch only, until you tap **Take control**. |
 | Dark grey, an eye: "**View only** Shiaijo A was closed on a Mac just now. This console takes it within about 10 seconds unless that Mac comes back." and **Take control** | The device that ran it closed or reloaded its console, and the shiai-jo is kept for it for about 10 seconds. | Wait, and the bar turns green by itself once the 10 seconds are over, unless another console takes it first, or tap **Take control** to take it at once. |
 | Amber, a warning sign: "**Control lost** An iPad runs shiaijo A now." and **Take control** | Another device took the shiai-jo from this device. The bar names the device that runs it now, which is not always the one that took it. | Watch only. An open score sheet keeps what is on it but cannot save. |
@@ -113,6 +113,79 @@ When the result the court's would replace was already used for something made af
 
 The court operator reads one sentence saying which of these happened, for example "Not applied: round 3 was already paired from the result another device recorded for this match. The court's result is kept in the match's history. To use it, tap Correct; round 3 keeps its pairings." To use the court's result, tap **Correct** and save it as a correction, which follows the usual correction rules: correcting a finished league reopens it, and the sentence says so. Nothing built on the old result changes without you. This wait is for the court's result only: a late result from another screen keeps the usual rules.
 
+## Call a match to the shiai-jo
+
+**Call to court**, on the **Next** card or on an **Upcoming** row, calls the two competitors. It is optional, and it does not start the match. One tap does two things:
+
+- **It announces the match.** A banner such as "Now calling Aoki and Mori to Shiaijo A." shows on the public viewer for five minutes. Spectators who allow browser notifications receive it too. Display screens, such as the court's TV board and the lobby screen, do not show the banner. A competition that hides names calls the competitors by number.
+- **It marks the match as Called.** The server keeps the mark on the match, so it is still there after a reload, and every court console shows it. It lasts until the match starts, however long that takes.
+
+On the console that made the call, until you reload it or leave the page, the line under the **Next** card reads "Announced to spectators. Start the match when both are at the line." while the banner's five minutes run. Otherwise it reads "Start the match when both are at the line. Call again if they have not come." The button on a called match reads **Call again**. It sends a new banner, and the match keeps one mark. Calling one match does not undo the call of another.
+
+**Called** shows in these places:
+
+- On the court console, on the **Next** card and on the queue row, with **Undo call** beside it.
+- On the court's TV board, as a yellow box around the match in its lists, without the word. A team match that fills the board before it starts has **Called** in the top line, beside the competition name.
+- On the lobby screen.
+- On phones. Refer to [Called to court](../spectators/following.md#called-to-court).
+
+While a competition's draw is [hidden from the public](../organisers/run-tournament.md#keep-the-draw-from-the-public-until-it-is-ready), only the court consoles show its matches as called. The banner still goes out and names the competitors, so **Call to court** asks first.
+
+### Undo a call
+
+Tap **Undo call** beside the mark. It asks nothing, and it takes down both the mark and the banner. You can do it on whichever court console runs the shiai-jo, not only the one that made the call, and also after a reload or in a new browser. If you undid it by mistake, tap **Call to court** again.
+
+### When a call ends by itself
+
+A match stops showing as called when:
+
+- it starts, or a decision such as a fusensho closes it
+- it moves to another shiai-jo
+- one of its competitors changes, for example through a replacement on the **Participants** page or a swap in the draw review
+- it is a knockout match and the organiser [rebuilds the knockout](../organisers/run-tournament.md#when-a-knockout-leaves-people-out), even where the same two competitors meet again
+- the organiser restores a backup that brings back its competition (refer to [Backup and restore](../organisers/backup-and-restore.md))
+
+A change to a competitor's name on the **Participants** page ends the call, even to fix a spelling, because the hall heard the old name. A change to the dojo or display name alone keeps it. A new time or a new place in the queue keeps it too. A match you send back to the queue after it started is not called.
+
+When a call ends this way, a court console that showed the match as called takes the banner down. With no such console open, the banner stays until its five minutes run out. Dismissing the banner does not undo the call.
+
+A competitor can be barred after the call, for example by a kiken in another match. The console then keeps the mark and **Undo call**, but offers no **Call to court**. Public screens do not show that match as called.
+
+## Keys for the court console queue
+
+On a computer with a keyboard, four keys work the queue. Capital and small letters both work.
+
+| Key | What it does |
+|---|---|
+| **N** | Highlights the next match of the queue. |
+| **P** | Highlights the previous one. |
+| **C** | Calls the highlighted match to court, as its **Call to court** button does. |
+| **R** | Starts the highlighted match, as its **Start match** button does. |
+
+The highlight starts on the **Next** card and moves through **Upcoming** as the list is drawn. It skips a match that is still waiting for a side or that has a barred competitor, and it stops at each end. A frame marks the highlighted match, and its buttons show **C** and **R**. A line under the **Queue** heading lists the keys that work now. The highlight does not change which match is in the score editor.
+
+While a match is running, **R** asks first. The question names both matches and offers **Keep it running** and **Send back and start**. The **Start match** button asks only when the app cannot check with the server (refer to [Send a match back to the queue](#send-a-match-back-to-the-queue)).
+
+The keys do nothing while:
+
+- a button, link or field is selected, such as a button you have just clicked. The line then reads "Keys are off while a button or field is selected. Click an empty part of the page to use them."
+- something is open over the console, such as a confirmation, the lineup panel, the court list, a question in the score editor or a glossary explanation
+- the queue is hidden
+- you hold Ctrl, Alt or Cmd
+
+Holding **C** or **R** down acts once. A view only console has **N** and **P** alone. A touch screen shows no key line and no keys on the buttons, and the frame appears only once you press **N** or **P** on a keyboard.
+
+## Turn the letter keys off
+
+The **Keyboard letter shortcuts** box turns every letter key off. Clear it if you dictate to your computer, or if a brushed key keeps starting or scoring things. You find it in two places:
+
+- under the **Queue** heading on the court console
+- at the bottom of a score editor that takes letters: individual matches, kachinuki bouts and Engi
+
+With the box cleared, these keys do nothing: **N**, **P**, **C** and **R**, the point keys and **X**, and the Engi keys **A** and **S**. The queue then shows no frame around a match. **Enter**, **Esc** and the arrow keys still work. In Engi, **Backspace** stays on, but it takes back a flag only after you added one with **A** or **S**. Otherwise use the **−** button.
+
+The box stays as you left it on that device until you change it. A letter typed in a text box, such as a team member's name, never acts as a key, whether the box is ticked or not.
+
 ## Enter scores
 
 Open a match from the Upcoming list to start scoring it; the score editor opens inline within the court console. For outcomes that are not decided on points (withdrawals, no-shows, draws, and representative bouts), refer to [Record match decisions](recording-decisions.md).
@@ -130,7 +203,7 @@ On the court console a tie-breaker waits as Next like any other match, with a li
 !!! tip
     In self-run events, competitors or table helpers can record their own scores without the admin password. Refer to the [Competitor self-run guide](../competitors/self-run.md) and [Operating modes and access control](../organisers/operating-modes.md) for how that works.
 
-On a laptop you can score without the mouse. When scoring an individual match or a kachinuki bout, press **M**, **K**, **D**, **T**, or **H** to award that strike to Shiro (White). Hold **Shift** with the same key to award it to Aka (Red). In the score editor opened from the **Scores** tab, **Left** and **Right** move to the previous or next match on the court. **Esc** closes a score editor that opens over the page; the editor on the court console has no **Esc**, **Left** or **Right** shortcut. On a tablet, use the on-screen buttons.
+On a laptop you can score without the mouse. When scoring an individual match or a kachinuki bout, press **M**, **K**, **D**, **T**, or **H** to award that strike to Shiro (White). Hold **Shift** with the same key to award it to Aka (Red). In an individual match, **X** marks a draw while neither side has a point, or takes the mark back. It does nothing where the match needs a winner. In the score editor opened from the **Scores** tab, **Left** and **Right** move to the previous or next match on the court. **Esc** closes a score editor that opens over the page; the editor on the court console has no **Esc**, **Left** or **Right** shortcut. The court console has four more keys for its queue (refer to [Keys for the court console queue](#keys-for-the-court-console-queue)). You can [turn the letter keys off](#turn-the-letter-keys-off). On a tablet, use the on-screen buttons.
 
 Every tap on a running match is sent the moment you make it, on an individual match and on every bout of a team match alike. There is no Save step and no delay. Closing the editor, moving to another match or reloading the page keeps what you entered, even straight after a tap. If the connection is down, the app holds each tap on the device and sends it in order when the connection returns (refer to [Score without a connection](#score-without-a-connection)). On a team match, that includes:
 
@@ -174,7 +247,7 @@ If you start the wrong bout, use **Send back to queue** on the running match. It
 
 While a match waits in the queue, every screen shows it as not started, the court display and the public viewer included, even when it holds points. They appear again when the match is started.
 
-Starting a different match from the Upcoming list works the same way: the match in progress goes back to the queue with its score. If you switched by mistake, tap **Start match** on it to carry on.
+Starting a different match from the Upcoming list works the same way: the match in progress goes back to the queue with its score. The **R** key asks you first. If you switched by mistake, tap **Start match** on it to carry on.
 
 Before the match in progress goes back, the app checks that the match you picked can start. If it cannot, for example because one of its competitors is fighting now on another shiai-jo, nothing changes. The match in progress keeps running with its score, and the picked match shows the reason.
 
@@ -299,14 +372,16 @@ Results held on the device are kept however long they wait. Everything you enter
 
 A result the court console holds while offline still counts as the court's when it is sent, as long as this tablet still runs the shiai-jo. It counts even if another device recorded a different result for that match in the meantime (refer to [Whose result counts](#whose-result-counts)). The points the court scored on that match before its result count with it, including those scored after the other device's finish. If another tablet took control of the shiai-jo before the result arrives, the result counts like any other device's instead, and can be answered "Not applied".
 
-A court call made with **Call to court** while the connection is down is held on the device too. It is announced when the connection returns. It counts its five minutes from the moment you made it. A call that is already over by then shows nothing. If the court console is still open, it tells you the call did not go out. One with little time left still shows for at least a minute. The match's card reads as called, with **Call again**, only while a call you made for that match still has time to show. Once none does, because its time is over or a held call arrived too late, the card offers **Call to court** again. The match may start, be closed with a decision, or move to another court while the call is still held. A move counts once it has reached the server. The call is then cancelled and never appears on the viewer and display screens, as long as the court console that made the call stays open. If that console is closed or reloaded meanwhile, the call is still announced when the connection returns. Taking a call down after it was shown works the same way: it is held and sent. A call that is already gone is not an error.
+A court call made with **Call to court** while the connection is down is held on the device too. The match shows as called on this console at once. When the connection returns, the banner goes out and the other screens show the match as called. The banner counts its five minutes from the moment you made the call. A banner already over by then shows nothing, and the console, if still open, tells you the call did not go out. The match is still marked as called. A banner with little time left still shows for at least a minute.
+
+A held call does not mark a match that started, moved or changed competitors meanwhile, or one with a competitor who was barred meanwhile, and the console says why. The banner is then withdrawn, or never shown, as long as the court console that made the call stays open. If that console is closed or reloaded meanwhile, the banner may still show when the connection returns. **Undo call** works without a connection too. An undo that is sent late leaves alone any call made after you tapped it. If you undo a call while it is still held, its banner is never shown. The other screens may still mark the match as called for a moment when the connection returns. Taking a banner down after it was shown is held and sent in the same way. A banner that is already gone is not an error.
 
 If the server keeps failing a held result (an error on every attempt), it is still tried again. The bar at the top reads "Not saving: 1 result" and an alert says so. Your results for other matches are still sent. Later changes to the same match wait behind it until it goes through or you discard it. Its score editor then says "Not saved yet: the server keeps refusing it. It is still being tried." If it never goes through, open that match: its score editor shows **Discard held result** beside that line. After you confirm, that result alone is discarded and nothing else is. Check the match, and enter the result again if it is still needed.
 
 The count in the bar at the top is also a button. Tap it to see everything held on the device. Each item names:
 
 - what it is about: its competition and match, the team for a lineup, the competitor for a check-in, or the message of a court call
-- what it is: a score update, a finished result, a decision, a team lineup, a check-in, a court call or its withdrawal, a clear of the court calls, the tournament settings or the fighting-spirit awards
+- what it is: a score update, a finished result, a decision, a team lineup, a check-in, the tournament settings or the fighting-spirit awards. For a call to court, it is the called mark or its undo, the court call or its withdrawal, or a clear of the court calls
 - whether it is waiting to be sent, waiting for you to sign in, or the server keeps refusing it
 
 An item the server keeps refusing has a **Discard** button, which works the same way: after you confirm, that item alone is discarded. Use it for anything held that has no score editor of its own to offer it, such as a lineup. An item that is only waiting for the connection cannot be discarded: it is sent when the connection returns.

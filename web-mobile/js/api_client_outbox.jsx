@@ -41,6 +41,7 @@ import {
 } from './api_client_flush.jsx';
 import {
     _commitEnqueue, _storedEntryProblem, _withoutDownstreamConfirmation, _migratedLegacyLineup,
+    _stampStoredWithdrawal,
 } from './api_client_enqueue.jsx';
 import { _resumeMintedReads, _pauseMintedReads, _wipeMintedRecords } from './api_client_members.jsx';
 import { _latestDerived, store } from './api_client_store.jsx';
@@ -409,6 +410,7 @@ export const outboxApi = {
             }
             d.held = true;
             if (d.payload && d.payload.forceDownstreamReopen) d.payload = _withoutDownstreamConfirmation(d.payload);
+            _stampStoredWithdrawal(d);
             const at = _migratedLegacyLineup(key, d) || key;
             if (_writeQueue.has(at)) continue;
             _queueSet(at, d);

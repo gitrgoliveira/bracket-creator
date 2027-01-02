@@ -685,6 +685,9 @@ func daihyosenBracketResult(bm *state.BracketMatch) *state.MatchResult {
 		IpponsB:  append([]string(nil), bm.IpponsB...),
 		HansokuA: bm.HansokuA,
 		HansokuB: bm.HansokuB,
+		// The call to court goes with the match on this door's answer too
+		// (mp-pk7t); a copy, since bm's mark is the stored one.
+		Call: bm.Call.Clone(),
 	}
 }
 

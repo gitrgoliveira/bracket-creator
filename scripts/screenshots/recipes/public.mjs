@@ -176,8 +176,8 @@ export const families = {
 
   // A POOLS competition, six participants over two pools of three, all on
   // shiaijo A. The caption for display-scoreboard promises "the current pool's
-  // bouts with the running one highlighted ... and the next pool's bouts listed
-  // below", which a knockout fixture cannot satisfy at all: this family used to
+  // bouts with the running one highlighted ... and the next pool's first bouts
+  // listed below", which a knockout fixture cannot satisfy at all: this family used to
   // seed a 4-player knockout, so the board showed two semifinals and no pool
   // and no next-pool strip. Two pools are the minimum that gives the board a
   // current group AND a next one.

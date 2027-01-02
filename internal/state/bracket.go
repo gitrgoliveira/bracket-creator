@@ -157,19 +157,13 @@ func parseBracketBytes(raw []byte) (*Bracket, error) {
 	// non-negative at the HTTP boundary, so a corrupted / hand-edited
 	// bracket.json must not load negative counts that would break engi
 	// standings / score rendering.
-	for i := range b.Rounds {
-		for j := range b.Rounds[i] {
-			clampBracketMatchFlags(&b.Rounds[i][j])
-			// Legacy score strings fold into ippon arrays, and legacy
-			// decidedByHantei flags fold into the mark inside them, on load
-			// (legacy_hantei.go).
-			b.Rounds[i][j].NormalizeLegacy()
-		}
-	}
-	if b.ThirdPlaceMatch != nil {
-		clampBracketMatchFlags(b.ThirdPlaceMatch)
-		b.ThirdPlaceMatch.NormalizeLegacy()
-	}
+	b.eachMatch(func(m *BracketMatch) {
+		clampBracketMatchFlags(m)
+		// Legacy score strings fold into ippon arrays, and legacy
+		// decidedByHantei flags fold into the mark inside them, on load
+		// (legacy_hantei.go).
+		m.NormalizeLegacy()
+	})
 	return &b, nil
 }
 
@@ -181,7 +175,7 @@ func parseBracketBytes(raw []byte) (*Bracket, error) {
 // them. copyBracket already gives an empty IpponsA, IpponsB, Feeders and
 // DrawOrder as nil. The round trip in locked_cache_test.go pins it.
 func asStoredBracket(b *Bracket) {
-	each := func(m *BracketMatch) {
+	b.eachMatch(func(m *BracketMatch) {
 		if len(m.SubResults) == 0 {
 			m.SubResults = nil
 		}
@@ -196,14 +190,19 @@ func asStoredBracket(b *Bracket) {
 		}
 		clampBracketMatchFlags(m)
 		m.NormalizeLegacy()
-	}
+	})
+}
+
+// eachMatch calls fn with every match of b, to change in place: the rounds in
+// order, then the bronze beside them.
+func (b *Bracket) eachMatch(fn func(*BracketMatch)) {
 	for i := range b.Rounds {
 		for j := range b.Rounds[i] {
-			each(&b.Rounds[i][j])
+			fn(&b.Rounds[i][j])
 		}
 	}
 	if b.ThirdPlaceMatch != nil {
-		each(b.ThirdPlaceMatch)
+		fn(b.ThirdPlaceMatch)
 	}
 }
 
@@ -257,6 +256,7 @@ func (s *Store) copyBracket(b *Bracket) *Bracket {
 			res.Rounds[i][j].EventSeqs = CloneGroupStamps(round[j].EventSeqs)
 			res.Rounds[i][j].TurnedAway = maps.Clone(round[j].TurnedAway)
 			res.Rounds[i][j].ReplacedResult = round[j].ReplacedResult.Clone()
+			res.Rounds[i][j].Call = round[j].Call.Clone()
 			res.Rounds[i][j].IneligibleSides = clonePtr(round[j].IneligibleSides)
 			res.Rounds[i][j].WithdrawnStatus = clonePtr(round[j].WithdrawnStatus)
 			if round[j].Feeders != nil {
@@ -282,6 +282,7 @@ func (s *Store) copyBracket(b *Bracket) *Bracket {
 		tpm.EventSeqs = CloneGroupStamps(b.ThirdPlaceMatch.EventSeqs)
 		tpm.TurnedAway = maps.Clone(b.ThirdPlaceMatch.TurnedAway)
 		tpm.ReplacedResult = b.ThirdPlaceMatch.ReplacedResult.Clone()
+		tpm.Call = b.ThirdPlaceMatch.Call.Clone()
 		tpm.IneligibleSides = clonePtr(b.ThirdPlaceMatch.IneligibleSides)
 		tpm.WithdrawnStatus = clonePtr(b.ThirdPlaceMatch.WithdrawnStatus)
 		if b.ThirdPlaceMatch.Feeders != nil {
@@ -361,8 +362,12 @@ func (s *Store) loadBracketLocked(compID string) (*Bracket, error) {
 func (s *Store) saveBracketLocked(compID string, b *Bracket, write writeFn) error {
 	path := s.compPath(compID, "bracket.json")
 	// The copy is what is written and published: it holds Rounds as a list
-	// even when b holds none, so the file reads back as the body published.
+	// even when b holds none, so the file reads back as the body published,
+	// and a call this write ends is ended in both, never in the caller's b.
 	published := s.copyBracket(b)
+	if published != nil {
+		published.endStaleCalls(s.now())
+	}
 	data, err := json.MarshalIndent(published, "", "  ")
 	if err != nil {
 		return err

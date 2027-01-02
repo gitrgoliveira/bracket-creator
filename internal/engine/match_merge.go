@@ -489,6 +489,7 @@ func priorMatch(m *state.MatchResult) *state.MatchResult {
 	p.EventSeqs = state.CloneGroupStamps(m.EventSeqs)
 	p.TurnedAway = maps.Clone(m.TurnedAway)
 	p.ReplacedResult = m.ReplacedResult.Clone()
+	p.Call = m.Call.Clone()
 	p.ClearRequestFields()
 	return &p
 }

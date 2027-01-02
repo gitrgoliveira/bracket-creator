@@ -43,6 +43,19 @@ Each shiai-jo shows its running bout and the three bouts after it. A bout that c
 
 Bouts further down the queue are not listed on the home page. Each competition's page and the schedule list every bout. A competition's card shows how many of its matches are done out of its total. The watchlist and the picker that adds to it load the whole tournament only when you use them. The page keeps itself current as scores arrive, and it also reloads its list of bouts on its own after 18 minutes with no other update.
 
+### Called to court
+
+When the court calls the competitors of a waiting match, the match reads **Called** until it starts. **Go to court** comes from your place in the queue. **Called** means the court is asking for you now.
+
+- **Home page**: on the cards under **Next on each shiai-jo**, **Called** replaces **Next**, **Get ready** or **Go to court**.
+- **Watchlist**: the card of a called match has a band reading **Called to court**.
+- **Competition page**: your next match and the upcoming matches show **Called**.
+- **Schedule page**: under **Every match**, **Called** stands under **Next up** or the place in the queue.
+- **Lobby screen**: a called match on screen reads **Called**.
+- **Court scoreboard**: a called match in its lists has a yellow box around it. A team match that fills the board has **Called** in the top line.
+
+The court also announces the call in a banner that lasts five minutes. The mark stays after the banner has gone. It goes when the match starts, moves to another shiai-jo or changes competitors, or when the court undoes the call. It also goes when the organiser rebuilds the knockout, or restores a backup that brings back the competition. A match with a competitor who has withdrawn is not shown as called.
+
 ### The Schedule page
 
 Tap **Full schedule** on the home page to open the **Schedule** page. When there is a calendar to show, the page has two tabs and opens on **Calendar**. With no calendar to show, it has no tabs and shows only the list of matches. The tabs are:
@@ -190,7 +203,9 @@ The app provides three display URLs:
 - `/display?court=all` shows every court at once, for a lobby or overview screen.
 - Add `&overlay=true` to a single-court URL (for example, `/display?court=A&overlay=true`) for a transparent variant. You key it into a video stream as a browser source (for example, OBS or vMix), so online viewers see competitor names and the current score over the video.
 
-![Single-court scoreboard for shiai-jo A: the current pool's bouts with the running one highlighted, Shiro on the left and Aka in red on the right, and the next pool's bouts listed below.](../../screenshots/display-scoreboard.png)
+![Single-court scoreboard for shiai-jo A: the current pool's bouts with the running one highlighted, Shiro on the left and Aka in red on the right, and the next pool's first bouts listed below.](../../screenshots/display-scoreboard.png)
+
+Where a court scoreboard lists the next pool, it shows that pool's first three bouts on its shiai-jo. A match moved to another shiai-jo leaves the board. A [called](#called-to-court) match has a yellow box around it.
 
 ### Connection status
 

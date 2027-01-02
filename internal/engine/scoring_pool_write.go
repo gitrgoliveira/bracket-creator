@@ -126,7 +126,7 @@ func applyPoolWriteLog(stored, result *state.MatchResult, policy matchWritePolic
 		result.SubResultsUnreadable = false
 	}
 	prior := derivedScoreOf(stored.IpponsA, stored.IpponsB, stored.MarkIDs, stored.SubResults, stored.ScoreVersion, stored.EventSeqs)
-	priorTurnedAway, priorReplaced := stored.TurnedAway, stored.ReplacedResult
+	priorTurnedAway, priorReplaced, priorCall := stored.TurnedAway, stored.ReplacedResult, stored.Call
 	*stored = *result
 	// The write's own merge inputs and report stay on the incoming result for
 	// the caller; the stored copy must not carry them to a later writer.
@@ -160,6 +160,15 @@ func applyPoolWriteLog(stored, result *state.MatchResult, policy matchWritePolic
 		result.EventSeqs = state.CloneGroupStamps(stored.EventSeqs)
 		result.TurnedAway = maps.Clone(stored.TurnedAway)
 		result.ReplacedResult = stored.ReplacedResult.Clone()
+	}
+	// The call to court belongs to no score write: a forward one keeps the
+	// stored call (the save ends it if the match has stopped waiting) and
+	// echoes it, and only a rollback puts back the snapshot's.
+	if policy == matchWriteRestore {
+		stored.Call = result.Call.Clone()
+	} else {
+		stored.Call = priorCall
+		result.Call = priorCall.Clone()
 	}
 	return false, false, inherited, nil
 }

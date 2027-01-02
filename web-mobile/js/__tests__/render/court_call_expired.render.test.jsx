@@ -1,7 +1,8 @@
 // A court call held on the device for longer than its five minutes reaches the
 // server expired and is never shown. The console has already said "Called ...",
 // so once the server answers it tells the operator the call did not go out, in
-// the console's own toast channel. The composer's counterpart is
+// the console's own toast channel. The match itself stays called: the mark is
+// on the match and does not run out with the announcement. The composer's counterpart is
 // announcement_expired_call.render.test.jsx.
 //
 // Pointer taps pass detail: 1 (helpers/tap_events.js), or the guard exempts
@@ -28,6 +29,9 @@ const STUBBED_GLOBALS = {
     fetchCompetitionDetails: vi.fn().mockResolvedValue(null),
     sendAnnouncement: vi.fn(),
     deleteAnnouncement: vi.fn(),
+    setMatchCalled: vi.fn(),
+    fetchCourtMatches: vi.fn(),
+    subscribeLocalMatchPatch: vi.fn(),
     updateMatchTime: vi.fn(),
   },
   confirmDialog: vi.fn().mockResolvedValue(true),
@@ -48,10 +52,19 @@ afterAll(() => restoreGlobals());
 
 beforeEach(() => {
   window.API.deleteAnnouncement = vi.fn(async () => ({ applied: true, pending: true, key: 'k', settled: Promise.resolve(true) }));
-  window.tournamentMatches = () => [{
-    compId: 'c1', court: 'A', status: 'scheduled', phase: 'pool', poolName: 'Pool 1',
+  // The court's feed, and the outbox's early mark put on it as a local patch.
+  let onLocalPatch = () => {};
+  window.API.subscribeLocalMatchPatch = vi.fn((cb) => { onLocalPatch = cb; return () => {}; });
+  window.API.fetchCourtMatches = vi.fn(async () => [{ id: 'c1', name: 'Cup', status: 'pools', poolMatches: [{
+    court: 'A', status: 'scheduled', phase: 'pool', poolName: 'Pool 1',
     id: 'm1', sideA: { id: 'p1', name: 'Yamada' }, sideB: { id: 'p2', name: 'Tanaka' },
-  }];
+  }] }]);
+  window.tournamentMatches = (t) => (t.competitions || []).flatMap((c) => c.poolMatches.map((m) => ({ ...m, compId: c.id })));
+  window.API.setMatchCalled = vi.fn(async (competitionId, matchId, on, _password, m) => {
+    const call = { on, at: 1, court: m.court, sideAId: m.sideA.id, sideBId: m.sideB.id };
+    onLocalPatch({ type: 'match_updated', local: true, data: { competitionId, matchId, result: { id: matchId, call } } });
+    return { applied: true, pending: true, key: 'called:k', settled: new Promise(() => {}) };
+  });
 });
 
 afterEach(() => {
@@ -80,6 +93,7 @@ async function callAndAnswer(stored) {
       onSwitchCourt={vi.fn()}
     />,
   );
+  await act(async () => {});
   await pointerTap(screen.getAllByTitle(CALL_TITLE)[0]);
   await act(async () => {});
   return showToast;
@@ -91,10 +105,8 @@ describe('the court console after the server answers a call', () => {
     expect(window.API.sendAnnouncement).toHaveBeenCalledTimes(1);
     expect(showToast).toHaveBeenCalledWith(
       'That court call did not go out: its 5 minutes ran out before it reached the server.', 'error');
-    // The card goes back to uncalled: the button offers a first call again.
-    expect(screen.queryByText('Announced to spectators. Start the match when both are at the line.')).toBeNull();
-    expect(screen.queryByText('Call again')).toBeNull();
-    expect(screen.getAllByText('Call to court').length).toBeGreaterThan(0);
+    // Nothing was announced, but the match is called, and can be called again.
+    expectNotAnnounced();
   });
 
   it('says only "Called" when the call was shown', async () => {
@@ -105,10 +117,11 @@ describe('the court console after the server answers a call', () => {
   });
 });
 
-// The card reads as called only while a call this console made for the match
-// is still showing: once the call's time is over it offers Call to court
-// again. Fake timers move the clock past the call's five minutes.
+// The card says "Announced" only while an announcement this console made for the
+// match is still showing: once its time is over the match still reads as called,
+// with Call again. Fake timers move the clock past the call's five minutes.
 const ANNOUNCED = 'Announced to spectators. Start the match when both are at the line.';
+const CALL_AGAIN = 'Start the match when both are at the line. Call again if they have not come.';
 const MINUTE = 60 * 1000;
 
 function renderConsole() {
@@ -130,25 +143,27 @@ function renderConsole() {
 }
 
 const tapCall = async () => {
+  await act(async () => {});
   await pointerTap(screen.getAllByTitle(CALL_TITLE)[0]);
   await act(async () => {});
 };
 const advance = (ms) => act(async () => { vi.advanceTimersByTime(ms); });
-const expectCalled = () => {
+const expectAnnounced = () => {
   expect(screen.getByText(ANNOUNCED)).toBeTruthy();
-  expect(screen.getAllByText('Call again').length).toBeGreaterThan(0);
+  expect(screen.getByText('Call again')).toBeTruthy();
 };
-const expectUncalled = () => {
+const expectNotAnnounced = () => {
   expect(screen.queryByText(ANNOUNCED)).toBeNull();
-  expect(screen.queryByText('Call again')).toBeNull();
-  expect(screen.getAllByText('Call to court').length).toBeGreaterThan(0);
+  expect(screen.getByText(CALL_AGAIN)).toBeTruthy();
+  expect(screen.getByText('Call again')).toBeTruthy();
+  expect(screen.getByTestId('called-mark')).toBeTruthy();
 };
 
 describe('the court console once a call has stopped showing', () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); });
   afterEach(() => { vi.useRealTimers(); });
 
-  it('offers Call to court again once a shown call\'s time is over', async () => {
+  it('stops saying announced once a shown call\'s time is over, and the match stays called', async () => {
     const expiresAt = new Date(Date.now() + 5 * MINUTE).toISOString();
     window.API.sendAnnouncement = vi.fn(async () => ({
       applied: true, pending: true, key: 'announce:ann-1', id: 'ann-1',
@@ -156,11 +171,11 @@ describe('the court console once a call has stopped showing', () => {
     }));
     renderConsole();
     await tapCall();
-    expectCalled();
+    expectAnnounced();
     await advance(5 * MINUTE - 1000);
-    expectCalled();
+    expectAnnounced();
     await advance(1000);
-    expectUncalled();
+    expectNotAnnounced();
   });
 
   it('does not keep an earlier call that has expired standing when a held call arrives expired', async () => {
@@ -177,32 +192,32 @@ describe('the court console once a call has stopped showing', () => {
       }));
     renderConsole();
     await tapCall();
-    expectCalled();
+    expectAnnounced();
     // A second call made a minute later is held on the device (offline).
     await advance(MINUTE);
     await tapCall();
     expect(window.API.sendAnnouncement).toHaveBeenCalledTimes(2);
-    expectCalled();
+    expectAnnounced();
     // The first call's time is over; the held one would still show, had it
     // gone out. It arrives expired: nothing is showing now.
     await advance(4.5 * MINUTE);
     await act(async () => { answerHeld({ id: 'ann-2', message: 'x', expired: true }); });
-    expectUncalled();
+    expectNotAnnounced();
   });
 
-  it('reads uncalled once a held call\'s time is over, before the server has answered', async () => {
+  it('reads not announced once a held call\'s time is over, before the server has answered', async () => {
     window.API.sendAnnouncement = vi.fn(async () => ({
       applied: true, pending: true, key: 'announce:ann-1', id: 'ann-1',
       settled: new Promise(() => {}),
     }));
     renderConsole();
     await tapCall();
-    expectCalled();
+    expectAnnounced();
     await advance(5 * MINUTE);
-    expectUncalled();
+    expectNotAnnounced();
   });
 
-  it('reads called again when a held call whose time ran out on the device lands with time left', async () => {
+  it('reads announced again when a held call whose time ran out on the device lands with time left', async () => {
     let answerHeld;
     window.API.sendAnnouncement = vi.fn(async () => ({
       applied: true, pending: true, key: 'announce:ann-1', id: 'ann-1',
@@ -210,18 +225,18 @@ describe('the court console once a call has stopped showing', () => {
     }));
     renderConsole();
     await tapCall();
-    expectCalled();
+    expectAnnounced();
     // Held offline past its five minutes: the device reads it as over.
     await advance(5 * MINUTE + 10 * 1000);
-    expectUncalled();
+    expectNotAnnounced();
     // It lands late, and the server shows it for its one-minute floor: the
-    // screens show the call, so the card reads as called until that expiry.
+    // screens show the call, so the card says announced until that expiry.
     const expiresAt = new Date(Date.now() + MINUTE).toISOString();
     await act(async () => { answerHeld({ id: 'ann-1', message: 'x', expiresAt }); });
-    expectCalled();
+    expectAnnounced();
     await advance(MINUTE - 1000);
-    expectCalled();
+    expectAnnounced();
     await advance(1000);
-    expectUncalled();
+    expectNotAnnounced();
   });
 });

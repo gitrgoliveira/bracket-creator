@@ -9,6 +9,7 @@ import { NumberedName } from './numbered_name.jsx';
 import { teamMatchTypeFor, DAIHYOSEN_POSITION } from './pool_ids.jsx';
 import { TeamScoreboard, IndividualScore, useTeamLineups, teamIVPWFrom, teamNameMark } from './match_scoreboard.jsx';
 import { isBarredMatch } from './ineligible_match.jsx';
+import { CalledMark, isCalledInHall } from './called_mark.jsx';
 import { subBoutHasResult } from './team_default_credit.jsx';
 import { matchShowsScore } from './match_shows_score.jsx';
 import { useCourtPaceLookup, paceDisplayOf, PaceTime } from './court_pace.jsx';
@@ -22,9 +23,10 @@ const NO_SUB_RESULTS = [];
 // The Shiro-vs-Aka name pair the NEXT line and the UP NEXT bout list share:
 // Shiro dark on the left, Aka in the board's red on the right, "vs" between.
 // Layout (size, weight, wrapping) is the caller's, via the outer span's props.
-function NextPair({ shiro, aka, ...rest }) {
+// A `called` pair is boxed in yellow, in place of the word Called (.tvd-called).
+function NextPair({ shiro, aka, called = false, ...rest }) {
     return (
-        <span {...rest}>
+        <span className={called ? "tvd-called tvd-called--pair" : undefined} {...rest}>
             <span style={{ color: "var(--ink-1)" }}>{shiro}</span>
             <span style={{ color: "var(--ink-3)", fontWeight: 600, fontSize: "2vh", padding: "0 1vw" }}>vs</span>
             <span style={{ color: "var(--red)" }}>{aka}</span>
@@ -182,6 +184,12 @@ function TvWhiteBoard({ tournament, court, linkState = 'connected', promoted, is
                     {tournament?.name ? tournament.name + " · " : ""}Shiaijo {court}
                 </div>
                 <div style={{ display: "flex", gap: "1.5vw", alignItems: "center", fontSize: "2.2vh", color: "var(--ink-3)" }}>
+                    {/* Called (mp-pk7t) is about the match that fills this board, so
+                        it stands here and never by the names; a called match in
+                        the Next line below is boxed instead. Until the match
+                        starts the line keeps the mark's room, so a call never
+                        wraps a long competition name and moves the board. */}
+                    {promoted.match?.status === "scheduled" && <CalledMark variant="tv" held={!isCalledInHall(promoted.match)} />}
                     <span>{headerSubtitle}</span>
                     {/* mp-9ukk Phase 2: 3-state dot. Hidden when connected;
                         amber when operator-broadcast is fresh; red when stale.
@@ -286,6 +294,7 @@ function TvWhiteBoard({ tournament, court, linkState = 'connected', promoted, is
                     <span style={{ fontSize: "1.8vh", color: "var(--ink-3)", fontWeight: 700 }}>Next</span>
                     <PaceTime display={paceDisplayOf(pace, next._comp?.id, next.id)} data-testid="tvd-next-time" style={{ fontSize: "2.6vh" }} />
                     <NextPair
+                        called={isCalledInHall(next)}
                         shiro={<NumberedName side="shiro" {...sideLabelParts(next.sideB, next._comp?.withZekkenName)} />}
                         aka={<NumberedName side="aka" {...sideLabelParts(next.sideA, next._comp?.withZekkenName)} />}
                         style={{ flex: 1, display: "flex", justifyContent: "space-between", fontSize: "2.6vh", fontWeight: 600 }}
@@ -366,18 +375,22 @@ function gatherIndividualGroup(promoted, court) {
 // will play on this court after the current one finishes, plus its bouts as
 // Shiro/Aka pairs in run order (so the spectator knows which bouts are coming
 // and can decide whether to stay). Looks across the SAME competition (court
-// routing is per-comp). Returns { name, bouts: [{ id, shiro, aka }] } or null.
+// routing is per-comp). Returns { name, bouts: [{ id, called, shiro, aka }] }
+// or null.
 //
 // The pool with the lowest queue position (then earliest scheduledAt, then
-// pool name) plays next: matching findUpcomingOnCourt. Bouts = ALL of that
-// pool's matches in the comp (not just on this court): a pool's bouts are
-// fixed, the courts list is just routing. For team competitions, sides carry
-// team names so the pairs surface team names.
+// pool name) plays next: matching findUpcomingOnCourt. Bouts = that pool's
+// playable matches on this court only: one moved to another shiaijo leaves this
+// board (operator ruling). For team competitions, sides carry team names so the
+// pairs surface team names.
 function findNextPoolOnCourt(competition, currentPoolName, court) {
     if (!competition || !competition.poolMatches) return null;
-    const onCourt = competition.poolMatches.filter(m => (m.court || "") === court);
+    // Playable matches on this court: a barred bout (ineligible_match.jsx)
+    // cannot be fought as scheduled, so it neither makes a pool a candidate
+    // nor enters the strip (same picker rule as findUpcomingOnCourt).
+    const onCourt = competition.poolMatches.filter(m => (m.court || "") === court && !isBarredMatch(m));
     // Candidate pools routed to this court (excluding the current one), tracked
-    // by their FIRST match's (queuePosition, scheduledAt). Mirror
+    // by their FIRST playable match's (queuePosition, scheduledAt). Mirror
     // findUpcomingOnCourt's ordering: queuePosition first, scheduledAt as a
     // tiebreaker: so the UP NEXT pool matches the actual queue even in untimed
     // schedules. The (qp, ts) pair is taken from the SAME match (lexicographic
@@ -408,39 +421,37 @@ function findNextPoolOnCourt(competition, currentPoolName, court) {
     const nextName = future
         .sort(([na, a], [nb, b]) => (a.qp - b.qp) || a.ts.localeCompare(b.ts) || na.localeCompare(nb))[0][0];
     // The pool's bouts in run order, as Shiro/Aka pairs: that IS what comes
-    // next on this court, so the strip shows the group of bouts rather than a
-    // roster of names (operator ruling 2026-09-14, bc-dnst: a roster coloured
-    // by each name's first side did not say which bouts were coming). All of
-    // the pool's matches in the comp, not just this court's: a pool's bouts
-    // are fixed, the courts list is just routing. Labels render as NumberedName
-    // chips off sideLabelParts (number on the outer side + zekken displayName),
-    // matching the main scoreboard row above (operator decision 2026-09-19,
-    // bc-lbty: the NEXT strip now chips its number everywhere for visual
-    // consistency, rather than the bare-string form this used to call sideLabel
-    // for); a side still to be resolved reads "TBD".
+    // next on this court, so the strip shows bouts rather than a roster of
+    // names (operator ruling 2026-09-14, bc-dnst: a roster coloured by each
+    // name's first side did not say which bouts were coming). Labels render as
+    // NumberedName chips off sideLabelParts (number on the outer side + zekken
+    // displayName), matching the main scoreboard row above (operator decision
+    // 2026-09-19, bc-lbty: the NEXT strip now chips its number everywhere for
+    // visual consistency, rather than the bare-string form this used to call
+    // sideLabel for); a side still to be resolved reads "TBD".
     const zekken = !!competition.withZekkenName;
-    const bouts = competition.poolMatches
+    const bouts = onCourt
         .filter(m => poolNameOf(m.id) === nextName)
-        // A barred bout (ineligible_match.jsx) cannot be fought as scheduled,
-        // so it is not a real "up next" bout for this strip: same picker rule
-        // as findUpcomingOnCourt.
-        .filter(m => !isBarredMatch(m))
         .sort(compareByRunOrder)
         .map(m => ({
             id: m.id,
+            called: isCalledInHall(m),
             shiro: <NumberedName side="shiro" {...sideLabelParts(m.sideB, zekken)} />,
             aka: <NumberedName side="aka" {...sideLabelParts(m.sideA, zekken)} />,
         }));
     return { name: nextName, bouts };
 }
 
-// At variant=tv each row is roughly 6vh tall and the body has ~80vh of room,
-// so ~10 rows fit comfortably. When the gathered group exceeds this, we take a
-// WINDOW anchored on the current match (see windowAroundCurrent) rather than a
-// fixed tail: the pool-phase sort is completed → current → scheduled, so a
-// blind tail slice could drop the running row when there are many upcoming
-// matches. The visible rows are distributed space-evenly to fill the panel.
+// The most rows the board lists: ten still fit beside the Up next strip, their
+// spare room given up (.tvd-indiv-row) and their text shrunk. When the gathered
+// group exceeds this, we take a WINDOW anchored on the current match (see
+// windowAroundCurrent) rather than a fixed tail: the pool-phase sort is
+// completed → current → scheduled, so a blind tail slice could drop the running
+// row when there are many upcoming matches. The visible rows are distributed
+// space-evenly to fill the panel.
 const TV_INDIV_MAX_VISIBLE = 10;
+// The Up next strip lists only the next pool's first bouts (operator ruling).
+const TV_UP_NEXT_MAX = 3;
 
 // windowAroundCurrent: pick at most `max` consecutive rows from `all` that are
 // guaranteed to include the anchored current match. A couple of completed rows
@@ -479,10 +490,13 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
     const groupLabel = phaseLabel(promoted.match, promoted.isBracket, promoted.roundIndex, promoted.totalRounds, promoted.competition?.format);
     // Suppress the bottom NEXT line when its match is already visible in the
     // body: in pool phase the whole pool's queue is now in the feed, so the
-    // line would otherwise duplicate a row immediately above it.
+    // line would otherwise duplicate a row immediately above it. Match ids
+    // repeat between competitions ("Pool A-0"), so only a match of this
+    // competition can be one of those rows.
     const shownIds = new Set(rows.map(r => r.id));
     const firstQueued = queueMatches && queueMatches.length ? queueMatches[0] : null;
-    const next = (firstQueued && !shownIds.has(firstQueued.id)) ? firstQueued : null;
+    const inBody = !!firstQueued && firstQueued._comp?.id === promoted.competition?.id && shownIds.has(firstQueued.id);
+    const next = inBody ? null : firstQueued;
     // Pool-phase only: surface the next pool on this court + its roster so
     // spectators know what's coming after the current pool finishes here.
     // Bracket phase has no pools so this is null. Gated to the "mixed" format:
@@ -495,13 +509,16 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
         : null;
     // Text scale adapts to how much vertical room each row gets: fewer rows →
     // bigger glyphs (~7 rows ≈ 1×, a 4-match pool ≈ 1.5×); a packed group
-    // shrinks to a 0.85 floor. Capped at 1.5 on every board (operator ruling
+    // shrinks to a 0.8 floor, or to 0.7 beside the Up next strip, which can
+    // wrap to three lines and would cut the last of ten rows. Capped at 1.5 on
+    // every board (operator ruling
     // 2026-09-14, bc-dnst: at the old 2.4 / 2.0 caps a 3-bout pool rendered
     // 7vh names that read as too large and truncated to "M. SAN…"); the rows
     // are still distributed down the panel, they just no longer inflate to
     // fill it.
     const maxScale = 1.5;
-    const rowScale = Math.min(maxScale, Math.max(0.85, 7 / Math.max(1, rows.length)));
+    const minScale = nextPool ? 0.7 : 0.8;
+    const rowScale = Math.min(maxScale, Math.max(minScale, 7 / Math.max(1, rows.length)));
     return (
         <div className="tvd tvd--white" data-testid="tv-display-root" style={{
             position: "fixed", inset: 0, background: "var(--surface)", color: "var(--tv-ink)",
@@ -562,18 +579,21 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
             {/* --msb-scale flows into the shared .msb--tv CSS rules so the
                 IndividualScore inside each row sizes itself to fit the available
                 room. All rows render at the SAME size; the live row is signalled
-                only by a quiet bg tint (no spine, no transform, no pulse). */}
-            <div data-testid="tvd-indiv-group" data-dropped={dropped} style={{ "--msb-scale": rowScale, flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-evenly", gap: "1vh", overflow: "hidden" }}>
+                only by a quiet bg tint (no spine, no transform, no pulse).
+                A called row is the yellow box (.tvd-called) instead, even
+                when it is also the current one. */}
+            <div data-testid="tvd-indiv-group" data-dropped={dropped} style={{ "--msb-scale": rowScale, flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-evenly", gap: "0.3vh", overflow: "hidden" }}>
                 {rows.map(m => {
                     const isNow = m.id === promoted.match.id || m.status === "running";
                     const isDone = !isNow && m.status === "completed";
+                    const isCalled = isCalledInHall(m);
                     return (
                         <div key={m.id} data-testid={isNow ? "tvd-indiv-row-now" : "tvd-indiv-row"}
-                            className={"tvd-indiv-row" + (isNow ? " tvd-indiv-row--now" : "") + (isDone ? " tvd-indiv-row--done" : "")}
+                            className={"tvd-indiv-row" + (isNow ? " tvd-indiv-row--now" : "") + (isDone ? " tvd-indiv-row--done" : "") + (isCalled ? " tvd-called" : "")}
                             style={{
-                                padding: "1.2vh 1.5vw", borderRadius: "0.6vw",
-                                background: isNow ? "var(--accent-soft)" : isDone ? "var(--gray-50)" : "transparent",
-                                opacity: isNow ? 1 : isDone ? 0.88 : 0.78,
+                                borderRadius: "0.6vw",
+                                background: isCalled ? undefined : isNow ? "var(--accent-soft)" : isDone ? "var(--gray-50)" : "transparent",
+                                opacity: isNow || isCalled ? 1 : isDone ? 0.88 : 0.78,
                             }}>
                             <IndividualScore match={m} variant="tv" showNames withZekkenName={zekken} showBarredChip />
                         </div>
@@ -590,21 +610,24 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
                 current pool finishes here. */}
             {nextPool && (
                 <div data-testid="tvd-next-pool" style={{ borderTop: "1px dashed var(--gray-300)", paddingTop: "1.6vh", marginTop: "1.6vh" }}>
-                    {/* Row 1: label + pool name + bout count */}
+                    {/* Row 1: label + pool name + how many bouts it has here */}
                     <div style={{ display: "flex", alignItems: "baseline", gap: "1.5vw", marginBottom: "0.8vh" }}>
                         <span style={{ fontSize: "1.6vh", color: "var(--ink-3)", fontWeight: 700, flexShrink: 0 }}>Up next</span>
                         <span style={{ fontSize: "2.6vh", color: "var(--tv-ink)", fontWeight: 700 }}>{nextPool.name}</span>
                         <span style={{ fontSize: "1.8vh", color: "var(--ink-3)" }}>{`${nextPool.bouts.length} ${nextPool.bouts.length === 1 ? "bout" : "bouts"}`}</span>
                     </div>
-                    {/* Row 2: the bouts, each an unbreakable Shiro vs Aka pair,
-                        wrapping as a group. Same left-dark / right-red reading
-                        as the rows above. */}
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6vh 3vw" }}>
-                        {nextPool.bouts.map((b) => (
+                    {/* Row 2: its first bouts, each an unbreakable Shiro vs Aka
+                        pair, wrapping as a group. Same left-dark / right-red
+                        reading as the rows above. */}
+                    {/* The row gap clears the yellow boxes of two called
+                        pairs on wrapped lines (.tvd-called--pair). */}
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "1.6vh 3vw" }}>
+                        {nextPool.bouts.slice(0, TV_UP_NEXT_MAX).map((b) => (
                             <NextPair
                                 key={b.id}
                                 shiro={b.shiro}
                                 aka={b.aka}
+                                called={b.called}
                                 data-testid="tvd-next-bout"
                                 style={{ fontSize: "2.8vh", fontWeight: 700, whiteSpace: "nowrap" }}
                             />
@@ -623,6 +646,7 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
                     <span style={{ fontSize: "1.8vh", color: "var(--ink-3)", fontWeight: 700 }}>Next</span>
                     <PaceTime display={paceDisplayOf(pace, next._comp?.id, next.id)} data-testid="tvd-next-time" style={{ fontSize: "2.6vh" }} />
                     <NextPair
+                        called={isCalledInHall(next)}
                         shiro={<NumberedName side="shiro" {...sideLabelParts(next.sideB, next._comp?.withZekkenName ?? zekken)} />}
                         aka={<NumberedName side="aka" {...sideLabelParts(next.sideA, next._comp?.withZekkenName ?? zekken)} />}
                         style={{ flex: 1, display: "flex", justifyContent: "space-between", fontSize: "2.6vh", fontWeight: 600 }}

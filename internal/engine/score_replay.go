@@ -500,6 +500,7 @@ func cloneMatchForReplay(m state.MatchResult) state.MatchResult {
 	c.EventSeqs = state.CloneGroupStamps(m.EventSeqs)
 	c.TurnedAway = maps.Clone(m.TurnedAway)
 	c.ReplacedResult = m.ReplacedResult.Clone()
+	c.Call = m.Call.Clone()
 	c.GroupStamps = state.CloneGroupStamps(m.GroupStamps)
 	return c
 }

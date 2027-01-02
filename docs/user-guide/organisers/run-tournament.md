@@ -314,23 +314,22 @@ The page can only warn you when it can check. If the app cannot read the tournam
 
 ## Announcements
 
-Click **Announce** from the dashboard to broadcast a short message to every viewer. Choose a duration of 5, 10, 15, or 30 minutes; the message clears itself automatically when the time expires. It appears as an overlay on the viewer and display screens. Spectators who allow browser notifications can receive it in the background.
+Click **Announce** from the dashboard to broadcast a short message to every viewer. Choose a duration of 5, 10, 15, or 30 minutes; the message clears itself automatically when the time expires. It appears as an overlay on the public viewer. Display screens, such as a court's TV board or the lobby screen, do not show it. Spectators who allow browser notifications can receive it in the background.
 
 While any competition hides competitor names, the announcement box carries a short warning. What you type is shown to everyone exactly as typed, and the app does not check it for names. The awards note in the tournament details carries the same warning. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 
 Posting the same text again while it is still showing replaces the banner rather than adding a second one. Viewers see one message, and its time starts again from the full duration.
 
-A court call, made with **Call to court** on the court console, is announced the same way. It disappears once the match starts, or is closed with a decision such as a fusensho, from any device. That depends on the court console that made the call:
+A court call, made with **Call to court** on the court console, is announced the same way. It also marks the match as called until it starts: **Called** on the court consoles, the lobby screen and phones, and a yellow box on the court's TV board. While the draw is still [hidden from the public](#keep-the-draw-from-the-public-until-it-is-ready), only the court consoles show the mark. The banner ends after five minutes, but the mark does not. **Undo call** takes both down, on whichever court console you tap it, also after a reload. Refer to [Call a match to the shiai-jo](../court-operators/scoring-a-match.md#call-a-match-to-the-shiai-jo).
 
-- If that console is still open, the call disappears, even if another console called the same match again meanwhile.
-- If that console was closed or reloaded meanwhile, the call stays up until its five minutes run out.
+The banner also comes down when the call [ends by itself](../court-operators/scoring-a-match.md#when-a-call-ends-by-itself), whichever device caused it. For example, the match starts, moves to another court, changes competitors through a replacement or a swap, or is closed with a decision such as a fusensho. For this, a court console that showed the match as called must still be open. It need not be the one that made the call. With none open, the banner stays up until its five minutes run out. Dismissing a call's banner leaves the match marked as called.
 
 An announcement, a court call, a dismissal (the × beside an active announcement) or **Clear all** made while the connection is down is held on the device. It is sent when the connection returns, so there is no need to click **Send announcement** or **Call to court** again. A held announcement or call follows these rules:
 
 - It may be over by the time it arrives. The page that made it, if still open, then says "That announcement did not go out: its N minutes ran out before it reached the server." It says "court call" for a court call, whose time is always 5 minutes. You can send it again.
 - A held call counts its time from the moment it was made.
 - One with a little time left when it arrives shows for at least a minute so players can read it.
-- A call you withdrew while it was still held is never shown.
+- A call you undo while it is still held never shows its banner. Screens may still mark the match as called for a moment when the connection returns.
 - Calling the same match twice while offline still shows one banner.
 
 ## Registration desk

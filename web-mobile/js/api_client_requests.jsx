@@ -18,7 +18,7 @@ import {
 import { requestDeadlineMs, noteRequestAnswered, noteRequestTimedOut } from './request_deadline.jsx';
 // bc-evts S2: the build this page runs against the server's, and the reload rule.
 import { noteServerBuild, reloadForOtherTournament } from './app_version.jsx';
-import { late } from './api_client_store.jsx';
+import { late, provide } from './api_client_store.jsx';
 import { revealKeysHeader } from './reveal_key.jsx';
 // bc-dclk FR15: the tournament this page holds, named on every request.
 import { openTournamentId, isTournamentId, learnTournamentId, tournamentAssumed, keepLastTournament } from './tournament_scope.jsx';
@@ -750,13 +750,29 @@ export function _doorValue(d, body) {
     }
 }
 
-// The Error a door's `settled` rejects with: the one the direct call threw.
-// A refusal that carries the operator's sentence, as an Error: the server's
-// `reasonHuman`, else its raw reason or code. The score and decision doors'
-// ineligible arms and the start check (API.checkStart) read it alike, so a
-// start the check refuses shows the sentence the start itself would.
+// _reasonHumanError: a refusal that carries the operator's sentence, as an
+// Error: the server's `reasonHuman`, else its raw reason or code. The score
+// and decision doors' ineligible arms and the start check (API.checkStart) read
+// it alike, so a start the check refuses shows the sentence the start itself
+// would.
 export function _reasonHumanError(b, fallback) {
     return new Error(b.reasonHuman || b.reason || b.error || fallback);
+}
+
+// _calledRefusal: the Error a refused call to court, or undo of one, settles
+// with (mp-pk7t): the server's sentence when it sent one, and the match as it
+// stores it (`match`) when the answer carries one. A 404 is a match the draw no
+// longer holds, whose own words name it by its id.
+export function _calledRefusal(d, status, b) {
+    const undo = !(d.payload && d.payload.called);
+    let sentence = b.message;
+    if (!sentence && status === 404) sentence = START_CHECK_NOT_FOUND_MESSAGE;
+    if (!sentence) sentence = undo ? 'Check whether the match still shows as called.' : 'Check the match, and call it again if it is still waiting.';
+    const err = new Error(sentence);
+    const reason = b.reason || b.error;
+    if (reason) err.reason = reason;
+    if (b.match) err.match = b.match;
+    return err;
 }
 
 // parseSkippedCompetitionsHeader parses the server's X-Skipped-Competitions
@@ -1072,3 +1088,6 @@ export function makeCheckCode(password, address) {
     return _addressWrite('/api/tournament/check-codes', 'POST', password, { address },
         'No test code was made', NOT_SENT_NO_CONNECTION);
 }
+
+// The calls lower modules make into this one (api_client_store.jsx).
+provide({ _calledRefusal });

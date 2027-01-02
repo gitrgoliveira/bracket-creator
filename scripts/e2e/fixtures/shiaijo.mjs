@@ -83,6 +83,60 @@ export async function startUpNext(page) {
   return pair;
 }
 
+// ------------------------------------------------------ the call to court --
+//
+// A waiting match is CALLED once its console taps Call to court: the mark is
+// stored on the match, so every screen shows it until the match starts, moves or
+// has its call undone (called_mark.jsx). The console shows the word Called with
+// Undo call beside it, and offers Call again.
+
+// A waiting match's place in the queue, whichever holds it: the Next card or
+// its Upcoming row.
+export const queuePlace = (page, { shiro, aka }) => page.locator(`${UP_NEXT}, ${WAITING_ROWS}`)
+  .filter({ hasText: shiro }).filter({ hasText: aka });
+// The mark, on any screen: the word Called. `scope` is a page or one match's row.
+export const calledMark = (scope) => scope.getByTestId('called-mark');
+// The one Call button of a queue place, whatever it reads now, its words alone
+// (without the key cap a computer draws beside them), and Undo call, which a
+// view-only console never shows.
+export const callButton = (place) => place.getByRole('button', { name: /^(Call to court|Calling…|Call again)/ });
+export const callLabel = (place) => place.locator('.call-label');
+export const undoCallButton = (place) => place.getByRole('button', { name: 'Undo call', exact: true });
+
+// What the calls of a browser context put on the wire, counted from now on: a
+// call is ONE announcement (`announced`) and ONE write of the mark (`marked`); an
+// undo is one write of the mark (`unmarked`) and one withdrawal of the
+// announcement (`withdrawn`). A start ends the call by itself, so it sends a
+// withdrawal and no `unmarked`. Each entry is the match or announcement id.
+export function callRequests(context) {
+  const sent = { announced: [], marked: [], unmarked: [], withdrawn: [] };
+  context.on('request', (req) => {
+    const { pathname } = new URL(req.url());
+    const last = (part) => decodeURIComponent(pathname.split(part)[1] || '');
+    if (req.method() === 'POST' && pathname === '/api/tournament/announce') {
+      sent.announced.push(JSON.parse(req.postData() || '{}').id || '');
+    } else if (req.method() === 'DELETE' && pathname.startsWith('/api/announcements/')) {
+      sent.withdrawn.push(last('/api/announcements/'));
+    } else if (req.method() === 'PUT' && /\/matches\/[^/]+\/called$/.test(pathname)) {
+      const { called } = JSON.parse(req.postData() || '{}');
+      sent[called ? 'marked' : 'unmarked'].push(last('/matches/').replace(/\/called$/, ''));
+    }
+  });
+  return sent;
+}
+
+// ------------------------------------------------- the keyboard shortcuts --
+//
+// N and P move the highlight, C calls and R starts the highlighted match
+// (admin_shiaijo_keys.jsx). The highlight is drawn at once on a computer, and
+// on a touch screen only after N or P was pressed; the line naming the keys is
+// never drawn on a touch screen.
+export const keyTarget = (page) => page.locator('.shiaijo__queue .is-key-target');
+export const shortcutHint = (page) => page.getByTestId('queue-shortcut-hint');
+// The question R asks before it sends a running bout back to the queue. The
+// Start match button of a row asks nothing.
+export const startAsk = (page) => page.getByTestId('start-ask');
+
 // The newest Completed row whose names match a pairing (the Completed list is
 // oldest first, so the newest is its tail).
 export function completedRowFor(page, { shiro, aka }) {

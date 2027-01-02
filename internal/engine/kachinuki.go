@@ -1764,6 +1764,7 @@ func (e *Engine) RemoveTrailingKachinukiBout(compID, matchID string, opts ...For
 				}
 				e.recordDirectHistoryTagged(tx, compID, matchID, doorKachinukiRemove, stamp, fo, removed...)
 				u := *h.Pool
+				u.Call = h.Pool.Call.Clone()
 				updated = &u
 				return nil
 			}
@@ -2857,6 +2858,7 @@ func (e *Engine) findTeamMatch(compID, matchID string) (*teamMatch, error) {
 		found = &teamMatch{PoolMatches: h.PoolMatches, Bracket: h.BracketRoot}
 		if h.Pool != nil {
 			m := *h.Pool
+			m.Call = h.Pool.Call.Clone()
 			found.Result = &m
 			return nil
 		}
@@ -2916,6 +2918,9 @@ func bracketMatchToTeamResult(bm state.BracketMatch) *state.MatchResult {
 		// ModifiedAt lets MaybeAdvanceKachinuki re-check, under the write's
 		// lock, that the match it read is still the match it writes.
 		ModifiedAt: bm.ModifiedAt,
+		// This projection is also broadcast (a bout removed), so it carries the
+		// call to court, or every open page would drop it.
+		Call: bm.Call.Clone(),
 	}
 }
 

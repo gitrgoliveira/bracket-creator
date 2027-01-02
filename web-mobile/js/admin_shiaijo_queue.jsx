@@ -31,6 +31,7 @@ import { winnerSideLR, teamMatchMarks } from './side_marks.jsx';
 // side's name via teamNameMark.
 import { teamNameMark } from './match_scoreboard.jsx';
 import { matchKey } from './admin_shiaijo_feed.jsx';
+import { isMatchCalled, CalledMark } from './called_mark.jsx';
 
 const { useState, useEffect } = React;
 
@@ -216,18 +217,56 @@ function mixesCompetitions(matches) {
     return matches.some((m) => (m.compId || "") !== first);
 }
 
-export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, noticeFor, onCall, callingKey, isCalled, startingKey, password }) {
+// queueGroupsOf: the titled groups the Upcoming list is drawn in, or null for a
+// list drawn flat (a league).
+function queueGroupsOf(matches) {
+    return mixesCompetitions(matches) ? groupCourtQueue(matches) : groupQueueMatches(matches);
+}
+
+// queueAsDrawn: the Upcoming matches from the top of the list to the bottom,
+// which is not always the court's order: one competition's rows are drawn pool
+// by pool. The keyboard highlight moves through this list.
+export function queueAsDrawn(matches) {
+    const groups = queueGroupsOf(matches);
+    return groups ? groups.flatMap((g) => g.matches) : matches;
+}
+
+// keyMarksOf: what one match shows for the console's keyboard shortcuts.
+// `keys` is the page's { highlightKey, framed, canCall, canStart }; absent for a
+// list the keys never reach (Completed, Later).
+//   framed  the frame that marks the highlighted match
+//   call, start  whether C and R press this match's own buttons
+// The highlighted match has both, or neither on a view-only console.
+export function keyMarksOf(keys, m) {
+    const on = !!keys && keys.highlightKey === matchKey(m);
+    return { framed: on && keys.framed, call: on && keys.canCall, start: on && keys.canStart };
+}
+
+// highlightSentence: the highlighted match in words, said to a screen reader
+// when N or P moves the highlight. Shiro first, as on the card and the rows.
+export function highlightSentence(m) {
+    const time = m.scheduledAt ? `${m.scheduledAt}, ` : "";
+    return `Highlighted: ${time}Shiro ${m.sideB?.name}, Aka ${m.sideA?.name}`;
+}
+
+// KeyCap: a key drawn on the button it presses. Hidden from screen readers,
+// which read the button's aria-keyshortcuts instead.
+export function KeyCap({ children }) {
+    return <kbd className="keycap" aria-hidden="true">{children}</kbd>;
+}
+
+export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, noticeFor, onCall, onUndoCall, callingKey, startingKey, password, keys }) {
     const renderRow = (m) => (
         <ShiaijoQueueRow
             key={matchKey(m)} m={m}
             notice={noticeFor ? noticeFor(m) : null}
             scheduled={scheduled}
             courts={courts} onMoveCourt={onMoveCourt} onMove={onMove} onEnterLineup={onEnterLineup} onPick={onPick} onCorrect={onCorrect}
-            onCall={onCall} callingKey={callingKey} isCalled={isCalled} startingKey={startingKey}
-            password={password}
+            onCall={onCall} onUndoCall={onUndoCall} callingKey={callingKey} startingKey={startingKey}
+            password={password} keys={keys}
         />
     );
-    const groups = !subGroup ? null : (mixesCompetitions(matches) ? groupCourtQueue(matches) : groupQueueMatches(matches));
+    const groups = subGroup ? queueGroupsOf(matches) : null;
     return (
         <div className="shiaijo-group">
             {label && <div className="section-title">{label}</div>}
@@ -369,7 +408,46 @@ export function TieBreakerReason({ m, className }) {
     );
 }
 
-export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, onCall, callingKey, isCalled, startingKey, pending, slotLabel, emptyNames, password, notice }) {
+// CalledState: the Called mark of a match called to this shiaijo, with Undo
+// call beside it, at the right end of the time line of the Next card and of
+// each queue row. A match not called that `offersCall` keeps their room,
+// hidden, so calling it adds no line and the buttons below stay put; any other
+// shows nothing. `onUndoCall(m, ev)` is not passed on a view-only console,
+// which shows the mark alone.
+export function CalledState({ m, onUndoCall, offersCall }) {
+    const held = !isMatchCalled(m);
+    if (held && !offersCall) return null;
+    const undo = (ev) => {
+        ev.stopPropagation();
+        // Undo call removes its own button. Pressed from the keyboard (detail
+        // 0), the focus goes to the same match's Call button, where there is
+        // one, not to the page body. A mouse or a finger leaves the focus
+        // alone, so the console's keys stay on.
+        if (ev.detail === 0) {
+            ev.currentTarget.closest(".shiaijo-upnext__card, .shiaijo-qrow")
+                ?.querySelector(".call-label")?.closest("button").focus();
+        }
+        onUndoCall(m, ev);
+    };
+    return (
+        <span className={`called-state${held ? " holds-space" : ""}`}>
+            <CalledMark held={held} />
+            {/* The held words are no button: there is nothing to undo. */}
+            {onUndoCall && (held
+                ? <span className="called-undo">Undo call</span>
+                : <button type="button" className="called-undo" onClick={undo}>Undo call</button>)}
+        </span>
+    );
+}
+
+// CallLabel: the words on a Call button. The stylesheet keeps room for the
+// longest, so the control beside the button never slides under a second tap.
+export function CallLabel({ calling, called }) {
+    return <span className="call-label">{calling ? "Calling…" : (called ? "Call again" : "Call to court")}</span>;
+}
+
+export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, onCall, onUndoCall, callingKey, startingKey, pending, slotLabel, emptyNames, password, notice, keys }) {
+    const keyMarks = keyMarksOf(keys, m);
     const isComplete = m.status === "completed";
     // bc-cse: a scheduled match a competitor is barred from. `pending`
     // placeholder finals are excluded on purpose: their sides are still
@@ -405,8 +483,11 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
         (onMoveCourt && courts.length > 1) ||
         (onEnterLineup && team) || onPick || onMove
     );
+    // bc-cse: never on a barred row -- there is nobody to call to the court
+    // for a match the server would refuse to start.
+    const offersCall = showActions && !!onCall && typeof window.API?.sendAnnouncement === "function" && !barred;
     return (
-        <div className={`shiaijo-qrow ${isComplete ? "shiaijo-qrow--complete" : ""}`}>
+        <div className={`shiaijo-qrow ${isComplete ? "shiaijo-qrow--complete" : ""}${keyMarks.framed ? " is-key-target" : ""}`} aria-current={keyMarks.framed ? "true" : undefined}>
             <div className="shiaijo-qrow__top">
                 <span className="shiaijo-qrow__time">
                     {m.scheduledAt || "-"}, {m.compName}
@@ -426,9 +507,11 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                     onCorrect (there is no "Score" button on this row; that
                     contrast belongs to the scores list). "Waiting" stays: a
                     blocked row has no other marker. */}
-                <span className="shiaijo-qrow__state">
-                    {pending && <span className="shiaijo-qrow__waiting">Waiting</span>}
-                </span>
+                {pending && <span className="shiaijo-qrow__waiting">Waiting</span>}
+                {/* A called match whose competitor is barred since keeps the
+                    mark and Undo call: the bar does not end the call, and the
+                    row offers no Call below. */}
+                <CalledState m={m} onUndoCall={onUndoCall} offersCall={offersCall} />
             </div>
             <div className="shiaijo-qrow__match">
                 {/* Side by CELL TINT, not a SHIRO/AKA badge (operator decision
@@ -514,13 +597,11 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                         </>
                     )}
                     {/* Optional announce: mirrors the Next card so any queued match is a
-                        complete view: call it to the floor, or start it directly.
-                        bc-cse: never offered on a barred row -- there is nobody to
-                        call to the court for a match the server would refuse to
-                        start. */}
-                    {onCall && window.API && typeof window.API.sendAnnouncement === "function" && !barred && (
-                        <button type="button" className="btn btn--ghost btn--sm" disabled={callingKey === matchKey(m)} onClick={(ev) => onCall(m, ev)} title="Announce this match to spectators and competitors">
-                            {callingKey === matchKey(m) ? "Calling…" : (isCalled && isCalled(matchKey(m)) ? "Call again" : "Call to court")}
+                        complete view: call it to the floor, or start it directly. */}
+                    {offersCall && (
+                        <button type="button" className="btn btn--ghost btn--sm" disabled={callingKey === matchKey(m)} onClick={(ev) => onCall(m, ev)} title="Announce this match to spectators and competitors" aria-keyshortcuts={keyMarks.call ? "C" : undefined}>
+                            <CallLabel calling={callingKey === matchKey(m)} called={isMatchCalled(m)} />
+                            {keyMarks.call && <KeyCap>C</KeyCap>}
                         </button>
                     )}
                     {/* Start match is the primary per-row action: pushed to the end (the "go" slot).
@@ -529,7 +610,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                         queue keeping its score (bc-sbq), then this match starts for scoring.
                         bc-cse: never offered on a barred row -- BarredMatchNotice above owns its
                         one-tap resolution instead, since the server would just refuse a Start. */}
-                    {onPick && !barred && <button type="button" className="btn btn--primary btn--sm shiaijo-row__pick" disabled={startingKey === matchKey(m)} onClick={(ev) => onPick(m, ev)} title="Start this match now and begin scoring">{startingKey === matchKey(m) ? "Starting…" : "Start match"}</button>}
+                    {onPick && !barred && <button type="button" className="btn btn--primary btn--sm shiaijo-row__pick" disabled={startingKey === matchKey(m)} onClick={(ev) => onPick(m, ev)} title="Start this match now and begin scoring" aria-keyshortcuts={keyMarks.start ? "R" : undefined}>{startingKey === matchKey(m) ? "Starting…" : "Start match"}{keyMarks.start && <KeyCap>R</KeyCap>}</button>}
                 </div>
             )}
             {notice && !isComplete && <div className="shiaijo-upnext__error" role="alert">{notice}</div>}

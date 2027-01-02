@@ -174,6 +174,20 @@ describe('the writes held for other tournaments (bc-dclk FR15)', () => {
         expect(API.heldWritesElsewhere().map((g) => g.id)).toEqual([OTHER]);
     });
 
+    // A released build stored a court call's withdrawal with no modifiedAt,
+    // which the server now requires.
+    it('stamps a withdrawal saved before the update with when it was made', async () => {
+        store[UNKNOWN_KEY] = JSON.stringify([['announce:a1\u001fa', {
+            compID: '', matchID: '', kind: 'announce-remove', terminal: true, method: 'DELETE',
+            url: '/api/announcements/a1', password: 'pw', payload: {}, enqueuedAt: 1234,
+        }]]);
+        online = true;
+        expect(API.sendBeforeUpdateWrites()).toBe(1);
+        await tick(5000);
+        const withdrawal = global.fetch.mock.calls.find(([url]) => String(url).includes('/api/announcements/a1'));
+        expect(JSON.parse(withdrawal[1].body)).toMatchObject({ modifiedAt: 1234 });
+    });
+
     it('a sign-out discards the open tournament’s queue only, and the question names what it keeps', async () => {
         await holdElsewhere();
         API.recordDecision('c1', 'm-open', { decision: 'fusensho', decisionBy: 'a' }, 'pw');

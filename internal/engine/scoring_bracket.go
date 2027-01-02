@@ -43,6 +43,7 @@ func (e *Engine) recordBracketMatchResultLog(h state.StoreTx, compId string, mat
 		return ierr
 	})
 	if err == nil {
+		e.syncEndedCall(h, compId, matchId, false, result)
 		e.restoreForceReopened(h, compId, reopened)
 		e.recordRepPickClears(h, compId, clears, reopened)
 	}
@@ -221,6 +222,9 @@ func applyBracketMatchResult(bm *state.BracketMatch, result *state.MatchResult, 
 		bm.EventSeqs = state.CloneGroupStamps(result.EventSeqs)
 		bm.TurnedAway = maps.Clone(result.TurnedAway)
 		bm.ReplacedResult = result.ReplacedResult.Clone()
+		// The call to court the match had before the write being undone. A
+		// forward write leaves bm.Call alone; the save ends it if it must.
+		bm.Call = result.Call.Clone()
 	case result.WriteDoor == DoorEvent:
 		bm.MarkIDs, bm.ScoreVersion = result.MarkIDs.Clone(), max(bm.ScoreVersion, result.ScoreVersion)
 		bm.EventSeqs = mergeEventSeqs(bm.EventSeqs, result.EventSeqs)
@@ -289,9 +293,10 @@ func applyBracketMatchResult(bm *state.BracketMatch, result *state.MatchResult, 
 		result.TurnedAway = maps.Clone(bm.TurnedAway)
 		result.ReplacedResult = bm.ReplacedResult.Clone()
 	}
-	// Echo the persisted scheduling fields back into result so the caller (and
-	// the SSE broadcast) sees the full match state rather than the empty
-	// Court/ScheduledAt the scoring UI sends.
+	// Echo the persisted scheduling fields and the call to court back into
+	// result so the caller (and the SSE broadcast) sees the full match state
+	// rather than the empty Court/ScheduledAt the scoring UI sends.
+	result.Call = bm.Call.Clone()
 	if result.Court == "" {
 		result.Court = bm.Court
 	}

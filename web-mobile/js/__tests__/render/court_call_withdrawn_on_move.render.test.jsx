@@ -21,6 +21,7 @@ const STUBBED_GLOBALS = {
     subscribeToEvents: vi.fn(),
     sendAnnouncement: vi.fn(),
     deleteAnnouncement: vi.fn(),
+    setMatchCalled: vi.fn(),
     updateMatchTime: vi.fn(),
     recordDecision: vi.fn().mockResolvedValue({ applied: true }),
     reinstateCompetitor: vi.fn().mockResolvedValue({}),
@@ -70,6 +71,7 @@ beforeEach(() => {
   window.API.courtMoveQueued = vi.fn((compId, matchId) => queuedMoves.has(`${compId}/${matchId}`));
   window.API.sendAnnouncement = vi.fn(async () => ({ id: `ann-${++nextAnnId}`, message: 'Call sent' }));
   window.API.deleteAnnouncement = vi.fn(async () => {});
+  window.API.setMatchCalled = vi.fn(async () => ({ applied: true, pending: true, key: 'called:k', settled: new Promise(() => {}) }));
   window.API.subscribeToEvents = vi.fn((cb) => {
     sseHandler = cb;
     return () => { sseHandler = null; };
@@ -473,4 +475,48 @@ describe('Court call withdrawn on move', () => {
     expect(window.API.deleteAnnouncement).toHaveBeenCalledTimes(1);
     expect(window.API.deleteAnnouncement).toHaveBeenCalledWith(annId, '', { message: expect.stringContaining('Now calling') });
   });
+
+  it('o. withdraws a call held only in markCallsRef immediately on a court-move push, once', async () => {
+    const comp = makeComp({
+      call: { on: true, at: 1000, court: 'A', sideAId: 'p1', sideBId: 'p2', announcementId: 'ann-other' },
+    });
+    window.API.fetchCourtMatches = vi.fn().mockResolvedValue([comp]);
+    render(
+      <AdminShiaijoPage
+        tournament={{ name: 'Test Tournament', courts: ['A', 'B'], competitions: [comp] }}
+        court="A"
+        onBack={vi.fn()}
+        onEditScore={vi.fn().mockResolvedValue({ applied: true })}
+        onMoveCourt={vi.fn()}
+        onLogout={vi.fn()}
+        onViewerMode={vi.fn()}
+        password=""
+        showToast={vi.fn()}
+        tweaks={{}}
+        onSwitchCourt={vi.fn()}
+      />
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    // Push naming another court withdraws immediately before any refetch.
+    await act(async () => {
+      sseHandler({
+        type: 'match_updated',
+        data: { competitionId: 'c1', matchId: 'm1', court: 'B' },
+      });
+      await Promise.resolve();
+    });
+    expect(window.API.deleteAnnouncement).toHaveBeenCalledTimes(1);
+    expect(window.API.deleteAnnouncement).toHaveBeenCalledWith('ann-other', '', { message: expect.stringContaining('Now calling') });
+
+    // A later refetch showing the moved match does not withdraw it again.
+    window.API.fetchCourtMatches.mockResolvedValueOnce([makeComp({ court: 'B' })]);
+    await act(async () => {
+      screen.getByRole('button', { name: /refresh/i }).click();
+      await Promise.resolve();
+    });
+    expect(window.API.deleteAnnouncement).toHaveBeenCalledTimes(1);
+  });
+
 });

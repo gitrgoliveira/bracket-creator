@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"
@@ -151,6 +152,11 @@ func (e *Engine) ReplaceParticipantInDrawTx(
 	// apply (matchesParticipant), now extended to bracket.json now that
 	// it carries ids too.
 	bracketChanged := false
+	// A side given another name is another person called (the id stays the
+	// same, so the save cannot see it): the match's call to court ends, called
+	// or not, since one may still be on its way. A new dojo or display name
+	// alone is a correction and leaves it.
+	now := time.UnixMilli(serverNowMs())
 	forEachBracketSlot(bracket, func(m *state.BracketMatch, slot domain.MatchSide, name, id *string) {
 		if !matchesParticipant(*id, pid) {
 			return
@@ -163,6 +169,9 @@ func (e *Engine) ReplaceParticipantInDrawTx(
 				bracketChanged = true
 			}
 			return
+		}
+		if *name != newName {
+			m.Call = m.Call.Ended(now)
 		}
 		if renameBracketSide(m, slot, newName, *id) {
 			bracketChanged = true
@@ -227,6 +236,9 @@ func (e *Engine) ReplaceParticipantInDrawTx(
 		}
 		bracketFound = true
 		if !bracketNameAmbiguous {
+			if slot != domain.MatchSideNone && *name != newName {
+				m.Call = m.Call.Ended(now)
+			}
 			*name = newName
 			bracketChanged = true
 			// The side keeps its team and only has a new name, so the
@@ -280,6 +292,9 @@ func (e *Engine) ReplaceParticipantInDrawTx(
 		applySide(m.SideAID, func(n string) { poolMatches[i].SideA = n })
 		applySide(m.SideBID, func(n string) { poolMatches[i].SideB = n })
 		applySide(m.WinnerID, func(n string) { poolMatches[i].Winner = n })
+		if poolMatches[i].SideA != m.SideA || poolMatches[i].SideB != m.SideB {
+			poolMatches[i].Call = poolMatches[i].Call.Ended(now)
+		}
 	}
 	if matchesChanged {
 		if err := tx.SavePoolMatches(compID, poolMatches); err != nil {

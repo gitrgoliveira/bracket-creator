@@ -251,7 +251,8 @@ describe('PaperWarning', () => {
 });
 
 describe('ReprintList', () => {
-    const at = new Date(2026, 11, 3, 10).getTime();
+    // This year's: a printout from an earlier year is listed with its year.
+    const at = new Date(new Date().getFullYear(), 11, 3, 10).getTime();
     const records = [
         { kind: 'posters', address: OLD, at },
         { kind: 'tags-pdf', address: OLD, at: at + 5, competitionId: 'men' },

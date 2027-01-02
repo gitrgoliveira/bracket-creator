@@ -18,7 +18,7 @@ const FAMILIES = {
   'admin_scoring_team.jsx': ['admin_scoring_team.jsx', 'admin_scoring_team_bout_row.jsx', 'admin_scoring_team_bouts.jsx', 'admin_scoring_team_dock.jsx', 'admin_scoring_team_frame.jsx', 'admin_scoring_team_kachinuki.jsx', 'admin_scoring_team_kachinuki_mode.jsx', 'admin_scoring_team_labels.jsx', 'admin_scoring_team_lineups.jsx', 'admin_scoring_team_members.jsx', 'admin_scoring_team_panels.jsx', 'admin_scoring_team_rows.jsx', 'admin_scoring_team_sync.jsx', 'admin_scoring_team_taps.jsx', 'admin_scoring_team_writes.jsx'],
   'admin_shiaijo.jsx': [
     'admin_shiaijo.jsx', 'admin_shiaijo_calls.jsx', 'admin_shiaijo_context.jsx', 'admin_shiaijo_control.jsx',
-    'admin_shiaijo_feed.jsx', 'admin_shiaijo_moves.jsx', 'admin_shiaijo_queue.jsx', 'admin_shiaijo_start.jsx',
+    'admin_shiaijo_feed.jsx', 'admin_shiaijo_keys.jsx', 'admin_shiaijo_moves.jsx', 'admin_shiaijo_queue.jsx', 'admin_shiaijo_start.jsx',
   ],
 };
 

@@ -1,5 +1,6 @@
 // bc-cdbl: a double tap on "Call to court" sends ONE announcement, and starting
-// the called match withdraws that call.
+// the called match withdraws that call. The Called mark made with it is pinned
+// by court_call_mark.render.test.jsx.
 //
 // The tap is checked with acceptTap (tap_guard.jsx) before anything else in
 // callToCourt, so the bounce of a tap is never sent. The callingKey disabled
@@ -41,6 +42,7 @@ const STUBBED_GLOBALS = {
     fetchCompetitionDetails: vi.fn().mockResolvedValue(null),
     sendAnnouncement: vi.fn(),
     deleteAnnouncement: vi.fn(),
+    setMatchCalled: vi.fn(),
     updateMatchTime: vi.fn(),
     recordDecision: vi.fn().mockResolvedValue({ applied: true }),
     reinstateCompetitor: vi.fn().mockResolvedValue({}),
@@ -80,6 +82,7 @@ beforeEach(() => {
   nextAnnId = 0;
   window.API.sendAnnouncement = vi.fn(async () => sentAnswer(`ann-${++nextAnnId}`));
   window.API.deleteAnnouncement = vi.fn(async () => ({ applied: true, pending: true, key: 'k', settled: Promise.resolve(true) }));
+  window.API.setMatchCalled = vi.fn(async () => ({ applied: true, pending: true, key: 'called:k', settled: new Promise(() => {}) }));
   window.API.recordDecision = vi.fn(async () => ({ applied: true }));
   vi.useFakeTimers();
 });
@@ -156,6 +159,7 @@ describe('Call to court double tap (bc-cdbl)', () => {
     await wait(30);
     await pointerTap(callButtons()[0]);
     expect(window.API.sendAnnouncement).toHaveBeenCalledTimes(1);
+    expect(window.API.setMatchCalled).toHaveBeenCalledTimes(1);
   });
 
   it('a deliberate tap after the bounce window calls again ("Call again")', async () => {

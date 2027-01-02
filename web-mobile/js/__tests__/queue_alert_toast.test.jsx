@@ -46,7 +46,7 @@ describe('a queue alert in the toast queue', () => {
 
   it('"N sent" is not latched; every other kind is', () => {
     const kinds = ['tap_applied', 'displaced', 'not_applied', 'member_kept', 'member_unsent', 'taps_parked',
-      'lineup_warning', 'rejected', 'superseded', 'storage_full', 'server_error', 'auth_required', 'discarded', 'unreadable'];
+      'lineup_warning', 'called_refused', 'rejected', 'superseded', 'storage_full', 'server_error', 'auth_required', 'discarded', 'unreadable'];
     for (const kind of kinds) expect(queueAlertToastOptions({ kind }).latched, kind).toBe(true);
     expect(queueAlertToastOptions({ kind: 'sent' }).latched).toBe(false);
   });

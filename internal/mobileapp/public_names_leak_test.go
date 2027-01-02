@@ -217,6 +217,7 @@ var leakRoutes = map[string]leakRouteClass{
 	"POST /api/tournament/unpublish-calendar":                            leakOrganiser,
 	"PUT /api/competitions/:id":                                          leakOrganiser,
 	"PUT /api/competitions/:id/awards":                                   leakOrganiser,
+	"PUT /api/competitions/:id/matches/:mid/called":                      leakOrganiser,
 	"PUT /api/competitions/:id/matches/:mid/court":                       leakOrganiser,
 	"PUT /api/competitions/:id/matches/:mid/quick-score":                 leakOrganiser,
 	"PUT /api/competitions/:id/matches/:mid/score":                       leakOrganiser,
@@ -1229,4 +1230,100 @@ func TestPublicNamesLeak_ReplacedResultPassesTheMask(t *testing.T) {
 	v.bracketMatch(&bm)
 	assert.Equal(t, "K2", bm.Winner, "the knockout match is masked")
 	assert.Equal(t, want, bm.ReplacedResult, "a knockout match keeps it")
+}
+
+// courtCallCarriesNoName says why each field of state.CourtCall passes the
+// public mask as it is. A field added there fails
+// TestPublicNamesLeak_CourtCallPassesTheMask until it is classified here.
+var courtCallCarriesNoName = map[string]string{
+	"On":      "whether the match is called",
+	"At":      "when it was last called, undone or ended, unix milliseconds",
+	"Court":   "the shiaijo, which the match names too",
+	"SideAID": "the competitor's id, which the masked match keeps",
+	"SideBID": "the competitor's id, which the masked match keeps",
+
+	"AnnouncementID": "the announcement's id, a UUID the console minted",
+}
+
+func TestPublicNamesLeak_CourtCallPassesTheMask(t *testing.T) {
+	rt := reflect.TypeOf(state.CourtCall{})
+	for i := range rt.NumField() {
+		if _, ok := courtCallCarriesNoName[rt.Field(i).Name]; !ok {
+			t.Errorf("state.CourtCall.%s is not classified: decide whether it can carry a name before the public mask passes it", rt.Field(i).Name)
+		}
+	}
+	require.Len(t, courtCallCarriesNoName, rt.NumField(), "a classified field that state.CourtCall no longer has")
+
+	want := &state.CourtCall{On: true, At: 1_800_000_060_000, Court: "A", SideAID: pnAlice, SideBID: pnBob,
+		AnnouncementID: "a1b2c3d4-0000-4000-8000-0000000000e1"}
+	v := maskView{m: individualMask()}
+	m := state.MatchResult{ID: "Pool A-0", SideA: "Alice Arai", SideAID: pnAlice, SideB: "Bob Baba", SideBID: pnBob,
+		Court: "A", Status: state.MatchStatusScheduled, Call: want.Clone()}
+	v.match(&m)
+	assert.NotEqual(t, "Alice Arai", m.SideA, "the match is masked")
+	assert.Equal(t, want, m.Call, "a pool match keeps it")
+	assert.True(t, m.IsCalled(), "and still reads as called")
+	bm := state.BracketMatch{ID: "m-r1-0", SideA: "Alice Arai", SideAID: pnAlice, SideB: "Bob Baba", SideBID: pnBob,
+		Court: "A", Status: state.MatchStatusScheduled, Call: want.Clone()}
+	v.bracketMatch(&bm)
+	assert.NotEqual(t, "Alice Arai", bm.SideA, "the knockout match is masked")
+	assert.Equal(t, want, bm.Call, "a knockout match keeps it")
+	assert.True(t, bm.IsCalled(), "and still reads as called")
+}
+
+// A called match of a competition that hides names shows as called to everyone
+// and names nobody, on the public reads and on the public stream.
+func TestPublicNamesLeak_ACalledMatchNamesNobody(t *testing.T) {
+	w := buildLeakWorld(t)
+	calls := 0
+	public := w.openStream(t, "?lastEventId=1")
+	for _, c := range w.comps {
+		if !c.hides() {
+			continue
+		}
+		statuses, err := w.store.LoadCompetitorStatus(c.id)
+		require.NoError(t, err)
+		matches, err := w.store.LoadPoolMatches(c.id)
+		require.NoError(t, err)
+		bracket, err := w.store.LoadBracket(c.id)
+		require.NoError(t, err)
+		for _, bm := range state.BracketMatchesInDrawOrder(bracket) {
+			matches = append(matches, state.MatchResult{ID: bm.ID, SideAID: bm.SideAID, SideBID: bm.SideBID, Court: bm.Court, Status: bm.Status})
+		}
+		called := ""
+		for _, m := range matches {
+			_, barredA := statuses[m.SideAID]
+			_, barredB := statuses[m.SideBID]
+			if m.Status != state.MatchStatusScheduled || m.SideAID == "" || m.SideBID == "" || barredA || barredB {
+				continue
+			}
+			rec := w.admin(http.MethodPut, "/api/competitions/"+c.id+"/matches/"+url.PathEscape(m.ID)+"/called", map[string]any{
+				"called": true, "court": m.Court, "sideAId": m.SideAID, "sideBId": m.SideBID, "modifiedAt": time.Now().UnixMilli(),
+			})
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			require.Contains(t, rec.Body.String(), `"applied":true`, "%s %s", c.id, m.ID)
+			called = m.ID
+			break
+		}
+		require.NotEmpty(t, called, "%s holds a waiting match to call", c.id)
+		calls++
+		secrets := w.allSecrets()
+		reads := []string{w.viewerRead(t, c.id, nil)}
+		for _, path := range []string{"/api/viewer/court/" + c.court + "/matches", "/api/viewer/window"} {
+			rec := w.do(http.MethodGet, path, nil, nil)
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			reads = append(reads, rec.Body.String())
+		}
+		for _, body := range reads[:2] {
+			assert.Contains(t, body, `"call":{"on":true`, "%s shows the call", c.id)
+		}
+		for _, body := range reads {
+			assert.Empty(t, leaks(body, secrets, func(s leakSecret) bool { return !w.byID[s.comp].hides() }), c.id)
+		}
+	}
+	require.Positive(t, calls)
+	w.settle(t, public)
+	_, body := public.close(t)
+	assert.GreaterOrEqual(t, strings.Count(body, `"call":{"on":true`), calls, "the public stream carries every call")
+	assert.Empty(t, leaks(body, w.allSecrets(), func(s leakSecret) bool { return !w.byID[s.comp].hides() }), "the public stream")
 }

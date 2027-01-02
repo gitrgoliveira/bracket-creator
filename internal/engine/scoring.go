@@ -501,6 +501,9 @@ func (e *Engine) writeToPoolOrBracketLog(h state.StoreTx, compId, matchId string
 		if superseded {
 			return false, nil, false, ErrMatchSuperseded
 		}
+		if perr == nil {
+			e.syncEndedCall(h, compId, matchId, true, result)
+		}
 		return mismatch, nil, inherited && !mismatch, nil
 	}
 	if !errors.Is(perr, errMatchNotFound) {

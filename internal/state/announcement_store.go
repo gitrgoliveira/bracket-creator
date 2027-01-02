@@ -137,16 +137,18 @@ func (s *AnnouncementStore) Add(id, msg string, madeAt time.Time, dur time.Durat
 }
 
 // Remove dismisses the announcement with the given ID, or, for an ID an
-// identical call stands in for, that call. The call and its aliases are
-// remembered until their expiry. Returns whether it was found and the updated
-// list snapshot under the same lock.
+// identical call stands in for, that call, unless it was made after madeAt,
+// when the withdrawal was made: an Undo held offline never takes down a call
+// made since. The call and its aliases are remembered until their expiry.
+// Returns whether it was found and the updated list snapshot under the same
+// lock.
 //
 // A withdrawal of a call the server has not seen (a client id, not showing and
 // not remembered) is answered as not found but remembered for
 // AnnouncementMaxShow: the send can still arrive from another tab of the device
 // that had it out when the withdrawal was made, and it is then recorded, never
 // shown.
-func (s *AnnouncementStore) Remove(id string) (bool, []Announcement) {
+func (s *AnnouncementStore) Remove(id string, madeAt time.Time) (bool, []Announcement) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -155,7 +157,9 @@ func (s *AnnouncementStore) Remove(id string) (bool, []Announcement) {
 	i := s.indexOfIDLocked(id)
 	if i < 0 {
 		if al, ok := s.replaced[id]; ok {
-			i = s.indexOfIDLocked(al.target)
+			if j := s.indexOfIDLocked(al.target); j >= 0 && !s.active[j].SentAt.After(madeAt) {
+				i = j
+			}
 		}
 	}
 	if i < 0 {

@@ -182,6 +182,7 @@ const NOT_PROVIDED = (name) => () => {
 //   api_client_overlays.jsx  _noteOwnStatusAnswer, _revertLocalFields
 //   api_client_members.jsx   _droppedOf, _mintedSweep, _learnDropped, _mintedPrune, _withListedMembersForgotten
 //   api_client_clock.jsx     _relearnClockThrottled
+//   api_client_requests.jsx  _calledRefusal
 export const late = Object.fromEntries([
     '_rerunFlushSoon',
     '_outboxWrite',
@@ -197,6 +198,7 @@ export const late = Object.fromEntries([
     '_mintedPrune',
     '_relearnClockThrottled',
     '_withListedMembersForgotten',
+    '_calledRefusal',
 ].map((name) => [name, NOT_PROVIDED(name)]));
 
 /** Fills `late` with the functions a module owns; a name that is not listed above is a typo. */

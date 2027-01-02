@@ -469,6 +469,17 @@ func lockedCacheFiles() []lockedCacheFile {
 			IneligibleSides:  &IneligibleSidesAnnotation{},
 			WithdrawnStatus:  &WithdrawnStatusAnnotation{},
 			ClearsWithdrawal: true, Changed: []string{GroupPoints}, WriteDoor: "score",
+		}, MatchResult{
+			// Called and still waiting: the mark stands.
+			ID: "Pool B-4", SideA: "Nara", SideB: "Kobe", SideAID: "p1", SideBID: "p2",
+			Status: MatchStatusScheduled, Court: "A",
+			Call: &CourtCall{On: true, At: 7, Court: "A", SideAID: "p1", SideBID: "p2"},
+		}, MatchResult{
+			// Called and started: the save ends the mark in the file and in the
+			// body it publishes alike.
+			ID: "Pool B-5", SideA: "Nara", SideB: "Kobe", SideAID: "p1", SideBID: "p2",
+			Status: MatchStatusRunning, Court: "A",
+			Call: &CourtCall{On: true, At: 7, Court: "A", SideAID: "p1", SideBID: "p2"},
 		})
 		require.NoError(t, s.SavePoolMatches("c", body))
 	})
@@ -478,7 +489,7 @@ func lockedCacheFiles() []lockedCacheFile {
 				ID: "Pool A-1", SideA: "Kyoto", SideB: "Osaka", Status: MatchStatusCompleted,
 				SubResults: []SubMatchResult{}, Encho: &EnchoMetadata{},
 				GroupStamps: map[string]int64{}, EventSeqs: map[string]int64{}, TurnedAway: map[string]string{},
-				FlagsA: -1, ModifiedAt: -5, ScoreVersion: -2, ReplacedResult: &ReplacedResult{},
+				FlagsA: -1, ModifiedAt: -5, ScoreVersion: -2, ReplacedResult: &ReplacedResult{}, Call: &CourtCall{},
 			},
 			{ID: "Pool A-2", SideA: "Nara", SideB: "Kobe", SubResultsRaw: `[{"position":`, SubResultsUnreadable: true},
 		}))
@@ -513,12 +524,18 @@ func lockedCacheFiles() []lockedCacheFile {
 					ModifiedAt:     9,
 					TurnedAway:     map[string]string{"dev.1": "beforeBaseline"},
 					ReplacedResult: &ReplacedResult{WriteID: "w-1", Stamp: 8},
+					// Called and finished: the save ends the mark.
+					Call: &CourtCall{On: true, At: 7, Court: "A", SideAID: "p1", SideBID: "p2"},
 				}},
 				{{ID: "R2-1", Feeders: []string{"R1-1", "R1-2"}, PlaceholderA: "Winner of R1-1"}},
 			},
-			ThirdPlaceMatch: &BracketMatch{ID: "3rd", SideA: "Ito", IpponsA: []string{"M"}, Feeders: []string{"R1-1"}},
-			DrawOrder:       []string{"p1", "p2"},
-			TimesSettled:    true,
+			ThirdPlaceMatch: &BracketMatch{
+				ID: "3rd", SideA: "Ito", SideAID: "p3", SideBID: "p4", IpponsA: []string{"M"}, Feeders: []string{"R1-1"},
+				Status: MatchStatusScheduled, Court: "A",
+				Call: &CourtCall{On: true, At: 7, Court: "A", SideAID: "p3", SideBID: "p4"},
+			},
+			DrawOrder:    []string{"p1", "p2"},
+			TimesSettled: true,
 		}))
 	})
 	add(bracket, "values a read folds", func(t *testing.T, s *Store) {
@@ -527,7 +544,7 @@ func lockedCacheFiles() []lockedCacheFile {
 				ID: "R1-1", SideA: "Sato", SideB: "Mori",
 				SubResults: []SubMatchResult{}, GroupStamps: map[string]int64{},
 				EventSeqs: map[string]int64{}, TurnedAway: map[string]string{},
-				IpponsA: []string{}, FlagsA: -1, ReplacedResult: &ReplacedResult{},
+				IpponsA: []string{}, FlagsA: -1, ReplacedResult: &ReplacedResult{}, Call: &CourtCall{},
 			}}},
 			DrawOrder: []string{},
 		}))

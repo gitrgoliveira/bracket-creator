@@ -95,12 +95,14 @@ describe('Court calls through the outbox (bc-obox)', () => {
   const tapCall = async (c) => { await act(async () => { callOf(c).click(); }); await act(async () => {}); };
   let prev;
   beforeEach(() => {
-    prev = { send: window.API.sendAnnouncement, del: window.API.deleteAnnouncement };
+    prev = { send: window.API.sendAnnouncement, del: window.API.deleteAnnouncement, called: window.API.setMatchCalled };
+    window.API.setMatchCalled = vi.fn(async () => ({ applied: true, pending: true, key: 'called:k', settled: new Promise(() => {}) }));
     window.API.deleteAnnouncement = vi.fn(async () => withdrawnAnswer());
   });
   afterEach(() => {
     window.API.sendAnnouncement = prev.send;
     window.API.deleteAnnouncement = prev.del;
+    window.API.setMatchCalled = prev.called;
   });
 
   it('withdraws the call by the id the send answered, before the send has landed, and tells nothing itself', async () => {

@@ -342,9 +342,19 @@ export function ShiaijoConfirms({
                             Start {pendingStartAsk.pickLabel}?
                         </h3>
                         <p className="shiaijo-move-confirm__body" aria-live="polite">
-                            The app could not check with the server that <strong>{pendingStartAsk.pickLabel}</strong> can
-                            start. <strong>{pendingStartAsk.curLabel}</strong> is still running: send it back to the
-                            queue and start {pendingStartAsk.pickLabel}, or keep it running. {SCORE_KEPT_SENTENCE}
+                            {pendingStartAsk.unchecked ? (
+                                <>
+                                    The app could not check with the server that <strong>{pendingStartAsk.pickLabel}</strong> can
+                                    start. <strong>{pendingStartAsk.curLabel}</strong> is still running: send it back to the
+                                    queue and start {pendingStartAsk.pickLabel}, or keep it running.
+                                </>
+                            ) : (
+                                <>
+                                    <strong>{pendingStartAsk.curLabel}</strong> is still running. Send it back to the queue
+                                    and start <strong>{pendingStartAsk.pickLabel}</strong>, or keep it running.
+                                </>
+                            )}{" "}
+                            {SCORE_KEPT_SENTENCE}
                         </p>
                         <div className="shiaijo-move-confirm__actions">
                             <button type="button" className="btn" onClick={() => answerStartAsk(false)}>

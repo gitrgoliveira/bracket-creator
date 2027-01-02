@@ -50,3 +50,22 @@ func TestSelfRun_CourtControlEventIsOrganiserOnly(t *testing.T) {
 	assert.Contains(t, public, string(EventCourtControlUpdated))
 	assert.Equal(t, e.payload, h.project(e, &sseSubscriber{aud: audience{organiser: true}}), "the organiser's stream is sent it whole")
 }
+
+// Calling a match to its shiaijo stays the organiser's too: a participant's
+// public page neither calls a match nor takes a call back, and the console,
+// which signs in, does both.
+func TestSelfRun_CourtCallStaysGated(t *testing.T) {
+	w := buildCallWorld(t, state.TournamentModeSelfRun)
+	path := ccPath("cc-pool", ccPoolMatch, "called")
+	anonymous := map[string]string{"X-Tournament-Password": ""}
+
+	rec := w.do(http.MethodPut, path, anonymous, ccCallBody(true, "A", w.tick()))
+	assert.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
+	assert.Nil(t, w.stored(t, "cc-pool", ccPoolMatch).Call)
+
+	require.True(t, w.put(t, "cc-pool", ccPoolMatch, ccCallBody(true, "A", w.tick())).Applied)
+	rec = w.do(http.MethodPut, path, anonymous, ccCallBody(false, "A", w.tick()))
+	assert.Equal(t, http.StatusUnauthorized, rec.Code, rec.Body.String())
+	assert.True(t, w.stored(t, "cc-pool", ccPoolMatch).IsCalled(), "a participant's undo changes nothing")
+	assert.Contains(t, w.viewerRead(t, "cc-pool", nil), `"call":{"on":true`, "the participant's page shows the call")
+}

@@ -194,6 +194,8 @@ If your rules require a full team or set conditions on which positions may be le
 
 Lineups appear on the viewer, the court display, and the streaming overlay, so competitors and spectators can follow the order in real time.
 
+**Call to court** works for a team match as it does for an individual one. When a called team match fills the court display before it starts, **Called** stands in the top line, beside the competition name. Refer to [Call a match to the shiai-jo](../court-operators/scoring-a-match.md#call-a-match-to-the-shiai-jo).
+
 ## How a team encounter is decided
 
 This is how a **regular** team encounter, where every position plays its opposite number, is decided. Kachinuki encounters are decided bout by bout instead. Refer to [Kachinuki (winner stays on)](#kachinuki-winner-stays-on).
@@ -238,7 +240,7 @@ The following clip walks through the flows end to end, recorded from the score e
 
 1. **Winner stays on** (0:02): each win keeps the winner on to face the losing team's next fighter. Every fought bout reads **vs** in the centre.
 2. **A knockout tie and Encho** (0:08): a knockout cannot end in a draw, so a tied bout holds **End match** back and offers **Encho**. The same pair fights on, marked **(E)**, until a point lands.
-3. **A drawn encounter in a league** (0:15): the same tie in a league is simply ended as a draw, marked **X**.
+3. **A drawn encounter in a league** (0:14): the same tie in a league is simply ended as a draw, marked **X**.
 4. **Reopen** (0:21): a completed encounter is reopened with all its bouts intact, then ended again.
 
 ### Choosing the team match format

@@ -219,6 +219,7 @@ func (s *Store) copyMatchResults(results []MatchResult) []MatchResult {
 		res[i].EventSeqs = CloneGroupStamps(r.EventSeqs)
 		res[i].TurnedAway = maps.Clone(r.TurnedAway)
 		res[i].ReplacedResult = r.ReplacedResult.Clone()
+		res[i].Call = r.Call.Clone()
 		// The write's own transient inputs and outputs never travel on a
 		// stored copy: a writer that builds its result from one (the
 		// daihyosen add, `u := *match`) must state its own.
@@ -448,7 +449,7 @@ func splitIppons(s string) []string {
 // how a match renders into the cell (put) and how a cell reads back (take).
 //
 // poolMatchColumns below is THE definition of the file format. The header, the
-// row writer (savePoolMatchesLocked) and the reader (parsePoolMatchesRecords)
+// row writer (encodePoolMatchesCSV) and the reader (parsePoolMatchesRecords)
 // all derive from this single ordered list, so the three can no longer
 // disagree; before this table each kept its own hand-maintained copy, and
 // nothing failed when a new MatchResult field missed one of them, which is
@@ -885,6 +886,36 @@ var poolMatchColumns = []poolMatchColumn{
 			}
 			m.ReplacedResult = &replaced
 		}},
+	// The call to court (mp-pk7t), JSON {"on":true,"at":<ms>,"court":"A",
+	// "sideAId":"<id>","sideBId":"<id>"}, appended after ReplacedResult. Empty
+	// for a match never called, which is also what a row written before the
+	// column reads as. A corrupt cell reads as not called: calling again is
+	// one tap.
+	{name: "Call",
+		put: func(r *MatchResult) string {
+			if r.Call == nil {
+				return ""
+			}
+			b, err := json.Marshal(r.Call)
+			if err != nil {
+				slog.Error("state: pool match Call marshal failed; writing empty cell",
+					"matchID", r.ID, "error", err)
+				return ""
+			}
+			return string(b)
+		},
+		take: func(m *MatchResult, cell string) {
+			if cell == "" {
+				return
+			}
+			var call CourtCall
+			if err := json.Unmarshal([]byte(cell), &call); err != nil {
+				slog.Error("state: pool match Call cell corrupt; reading as not called",
+					"matchID", m.ID, "error", err)
+				return
+			}
+			m.Call = &call
+		}},
 }
 
 // poolMatchHeader derives the CSV header row from the table.
@@ -1012,39 +1043,27 @@ func (s *Store) SavePoolMatches(compID string, results []MatchResult) error {
 func (s *Store) savePoolMatchesLocked(compID string, results []MatchResult, write writeFn) error {
 	path := s.compPath(compID, "pool-matches.csv")
 
+	// The copy is what is written and published, so a call this write ends
+	// (endStaleCalls) is ended in both and the caller's rows are left alone.
+	published := s.copyMatchResults(results)
+	endStaleCalls(published, s.now())
+
 	// Build the CSV body in memory then write it atomically + durably
 	// via atomicWriteFile. Pool-match CSVs stay well under 1MB even for
 	// large tournaments (a few hundred matches × ~14 columns of short
 	// fields), so memory buffering trades trivial RAM for crash safety
 	// the previous os.Create + streaming pattern lacked.
-	var buf bytes.Buffer
-	writer := csv.NewWriter(&buf)
-	if err := writer.Write(poolMatchHeader()); err != nil {
+	data, err := encodePoolMatchesCSV(published)
+	if err != nil {
 		return err
 	}
-
-	for _, r := range results {
-		row := make([]string, len(poolMatchColumns))
-		for c, col := range poolMatchColumns {
-			row[c] = col.put(&r)
-		}
-		if err := writer.Write(row); err != nil {
-			return err
-		}
-	}
-	writer.Flush()
-	if err := writer.Error(); err != nil {
-		return err
-	}
-
-	if err := write(path, buf.Bytes(), 0600); err != nil {
+	if err := write(path, data, 0600); err != nil {
 		return err
 	}
 
 	// The published body is what a read of the file gives (asStoredPoolMatch);
 	// no results publish the empty slice a read of the header-only file gives,
 	// never a nil one.
-	published := s.copyMatchResults(results)
 	if published == nil {
 		published = []MatchResult{}
 	}

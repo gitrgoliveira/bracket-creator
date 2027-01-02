@@ -223,6 +223,43 @@ func TestRebuildKnockout_SeatsEveryoneAndLeavesThePoolsAlone(t *testing.T) {
 	assert.ErrorIs(t, err, ErrNobodyUnseated, "a second tap finds nobody missing")
 }
 
+func TestRebuildKnockout_EndsCallMarksFromOldBracket(t *testing.T) {
+	eng, store, _ := setupShortKnockout(t, nil)
+	winPool(t, eng, store, "short", "Pool A")
+
+	old, err := store.LoadBracket("short")
+	require.NoError(t, err)
+	m := old.MatchByID("m-r1-0")
+	require.NotNil(t, m)
+	require.NotEmpty(t, m.SideAID)
+	require.NotEmpty(t, m.SideBID)
+
+	calledAt := serverNowMs()
+	callRes, err := eng.SetCourtCall("short", m.ID, CourtCallRequest{
+		Called: true, Court: m.Court, SideAID: m.SideAID, SideBID: m.SideBID, ModifiedAt: calledAt,
+	})
+	require.NoError(t, err)
+	require.True(t, callRes.Applied)
+	require.NotNil(t, callRes.Match.Call)
+	require.True(t, callRes.Match.Call.On)
+
+	_, err = eng.RebuildKnockout("short")
+	require.NoError(t, err)
+
+	rebuilt, err := store.LoadBracket("short")
+	require.NoError(t, err)
+	after := rebuilt.MatchByID("m-r1-0")
+	require.NotNil(t, after)
+	require.NotNil(t, after.Call, "rebuilt match keeps the old call mark ended so open pages drop it")
+	assert.False(t, after.Call.On)
+	assert.Greater(t, after.Call.At, calledAt)
+	assert.False(t, after.IsCalled())
+
+	other := rebuilt.MatchByID("m-r1-1")
+	require.NotNil(t, other)
+	assert.Nil(t, other.Call)
+}
+
 // The old knockout may have waited for another competition on its shiaijo.
 func TestRebuildKnockout_StartsNoEarlierThanTheOldKnockout(t *testing.T) {
 	eng, store, _ := setupShortKnockout(t, nil)

@@ -64,6 +64,45 @@ describe('mergeMatchPatch', () => {
   });
 });
 
+// mp-pk7t: the server leaves `call` out of a match never called to its shiaijo.
+describe('the called mark', () => {
+  const mark = { on: true, at: 100, court: 'A', sideAId: 'p1', sideBId: 'p2' };
+  const held = { id: 'm1', status: 'scheduled', court: 'A', modifiedAt: 50, scoreVersion: 2, call: mark };
+
+  it('a copy of the match that names a status and no call clears it', () => {
+    for (const patch of [
+      { status: 'running', modifiedAt: 110, scoreVersion: 3 },
+      { status: 'scheduled', modifiedAt: 60, scoreVersion: 2 },
+      { status: 'scheduled', modifiedAt: 50, scoreVersion: 3 },
+      { status: 'running' },
+    ]) expect(mergeMatchPatch(held, patch)).not.toHaveProperty('call');
+  });
+
+  it('a patch that names no status leaves it, or sets the one it names', () => {
+    expect(mergeMatchPatch(held, { court: 'B' }).call).toBe(mark);
+    expect(mergeMatchPatch(held, { call: { ...mark, on: false, at: 90 } }).call).toEqual({ ...mark, on: false, at: 90 });
+    expect(mergeMatchPatch(held, { call: null })).not.toHaveProperty('call');
+  });
+
+  it('a push whose stamps equal the held match still shows the call, and its end', () => {
+    const { call: _c, ...waiting } = held;
+    const called = mergeMatchPatch(waiting, { status: 'scheduled', modifiedAt: 50, scoreVersion: 2, call: mark });
+    expect(called.call).toEqual(mark);
+    const undone = { ...mark, on: false, at: 101 };
+    expect(mergeMatchPatch(called, { status: 'scheduled', modifiedAt: 50, scoreVersion: 2, call: undone }).call).toEqual(undone);
+    // Never scored: neither copy carries a stamp or a version.
+    expect(mergeMatchPatch({ id: 'm1', status: 'scheduled' }, { status: 'scheduled', call: mark }).call).toEqual(mark);
+  });
+
+  it('between two copies with equal stamps the later call wins, whichever comes last', () => {
+    const same = { status: 'scheduled', modifiedAt: 50, scoreVersion: 2 };
+    expect(mergeMatchPatch(held, same).call).toBe(mark);
+    expect(mergeMatchPatch(held, { ...same, call: { ...mark, on: false, at: 99 } }).call).toBe(mark);
+    const tie = { ...mark, on: false };
+    expect(mergeMatchPatch(held, { ...same, call: tie }).call).toBe(tie);
+  });
+});
+
 describe('console board rules (bc-dfol)', () => {
   const KEEP = 20000;
 

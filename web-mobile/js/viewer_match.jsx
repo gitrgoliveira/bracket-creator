@@ -23,6 +23,7 @@ import { matchShowsScore } from './match_shows_score.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { Icon } from './icon.jsx';
+import { CalledMark, isCalledInHall } from './called_mark.jsx';
 import { pushToast } from './toast_queue.jsx';
 
 const { useState, useMemo, useRef, useCallback } = React;
@@ -267,6 +268,7 @@ export const VSchedItem = React.memo(({ m, tweaks, showCompetition, onClick, hig
           <PaceTime display={d} fallback={m.scheduledAt || "-"} />
         </span>
         <span className="vsched-item__court">Shiaijo {m.court}</span>
+        {isCalledInHall(m) && <CalledMark />}
         {queueLabel && (
           <span className={`vsched-item__queue${qp === 1 ? " vsched-item__queue--next" : ""}`}>
             {queueLabel}

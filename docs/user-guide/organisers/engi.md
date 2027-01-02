@@ -119,6 +119,8 @@ on the left and Aka (red) on the right:
 - Use the **+** and **−** buttons under each side, or the keyboard. **`a`** adds a flag
   to **Aka** and **`s`** adds a flag to **Shiro** (either key works with or without
   Shift). **`Backspace`** undoes the last flag you added, and **`Enter`** saves.
+  The **Keyboard letter shortcuts** box under the editor turns `a` and `s` off
+  (refer to [Turn the letter keys off](../court-operators/scoring-a-match.md#turn-the-letter-keys-off)).
 - A bout's flags must total 1, 3, or 5. The panel is always an odd size, so
   there is always a majority and a bout can never end in a draw. The editor
   marks any other total and does not let you save it.

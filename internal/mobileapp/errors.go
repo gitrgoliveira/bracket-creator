@@ -243,7 +243,7 @@ func reasonHumanForBarredCompetitor(store CompetitionStore, compID, thisMatchID,
 	// a blank identifier (an errcheck violation) and a second, unlogged copy
 	// of what OperatorMatchLabelFromStore already does.
 	label := matchLabelOrID(store, compID, barringMatchID)
-	return barredCompetitorSentence(name, label, decision, opponent)
+	return engine.BarredCompetitorSentence(name, label, decision, opponent)
 }
 
 // bothSidesBarredReasonHuman builds the operator sentence for a match whose
@@ -273,39 +273,6 @@ func bothSidesBarredReasonHuman(store CompetitionStore, compID, matchID string) 
 // NOT necessarily the competition the current request targets.
 func matchLabelOrID(store CompetitionStore, compID, matchID string) string {
 	return engine.OperatorMatchLabelFromStore(store, compID, matchID)
-}
-
-// barredCompetitorSentence is the one place the barred-competitor operator
-// sentences are spelled, for each decision that can bar someone
-// (kiken/kiken-voluntary, kiken-injury, fusenpai). opponent == "" (the
-// current match's other side could not be resolved) drops the remedy clause
-// rather than naming nobody; label names the BARRING match (barringMatchID
-// in reasonHumanForBarredCompetitor, the one call site), never thisMatchID
-// -- the sentence says WHERE the competitor was barred, and the remedy
-// (record the default win for opponent) is what to do about THIS match.
-func barredCompetitorSentence(name, label, decision, opponent string) string {
-	switch decision {
-	case string(domain.DecisionKikenInjury):
-		if opponent == "" {
-			return fmt.Sprintf("%s withdrew injured in %s. Reinstate %s if they can fight again.", name, label, name)
-		}
-		return fmt.Sprintf("%s withdrew injured in %s. Reinstate %s if they can fight again, or record the fusensho for %s.", name, label, name, opponent)
-	case string(domain.DecisionFusenpai):
-		if opponent == "" {
-			return fmt.Sprintf("%s did not appear for %s and cannot fight again.", name, label)
-		}
-		return fmt.Sprintf("%s did not appear for %s and cannot fight again. Record the fusensho for %s.", name, label, opponent)
-	default:
-		// kiken, kiken-voluntary, and any other/legacy barring decision this
-		// app never itself writes (fusensho/daihyosen do not bar anyone, so
-		// BarredSides never surfaces one in practice): the withdrawal
-		// sentence is the safe default, since every reachable barring
-		// decision besides the two cases above IS a kiken variant.
-		if opponent == "" {
-			return fmt.Sprintf("%s withdrew in %s and cannot fight again.", name, label)
-		}
-		return fmt.Sprintf("%s withdrew in %s and cannot fight again. Record the fusensho for %s.", name, label, opponent)
-	}
 }
 
 // respondIfEngineWriteError composes the sentinel checks a match-write

@@ -4,6 +4,7 @@ import { phaseLabel } from '../display_helpers.jsx';
 import { NumberedName } from '../numbered_name.jsx';
 import { TeamScoreboard, IndividualScore } from '../match_scoreboard.jsx';
 import { findInTree as findVnode, hasClass, collectText } from './helpers/vdom.js';
+import { readStylesheet, cssBlock } from './helpers/source.js';
 
 // mp-13y: white TvDisplay board. The board is TV CHROME (court header, team-name
 // row, NEXT, sponsor) that delegates the scoreboard body to the SHARED
@@ -432,6 +433,10 @@ describe('findNextPoolOnCourt', () => {
     expect(res.bouts.map(b => b.id)).toEqual(['Pool B-2', 'Pool B-10']);
     expect(boutNames(res.bouts)[0]).toEqual({ id: 'Pool B-2', shiro: 'EarlyShiro', aka: 'Early' });
   });
+  it('leaves out a bout of the next pool that was moved to another shiaijo', () => {
+    const moved = { poolMatches: comp.poolMatches.map(m => m.id === 'Pool B-1' ? { ...m, court: 'B' } : m) };
+    expect(findNextPoolOnCourt(moved, 'Pool A', 'A').bouts.map(b => b.id)).toEqual(['Pool B-0', 'Pool B-2']);
+  });
   it('ignores pools on other courts', () => {
     const c2 = { poolMatches: [
       { id: 'Pool A-0', court: 'A', sideA: 'X', sideB: 'Y', status: 'running',  scheduledAt: '09:00' },
@@ -503,6 +508,26 @@ describe('findNextPoolOnCourt', () => {
       { id: 'Pool B-1', court: 'C', sideA: 'P', sideB: 'R', status: 'completed', scheduledAt: '08:50' },
     ] };
     expect(findNextPoolOnCourt(c, 'Pool A', 'A')).toBeNull();
+  });
+  it('skips a pool whose playable bouts moved elsewhere and only a barred bout remains on this shiaijo', () => {
+    // Pool B's playable bout moved to court B, leaving only a barred bout on
+    // court A. A pool with no playable bout here is not a candidate: return
+    // null when no other pool follows, or the next pool that has one.
+    const onlyBarred = { poolMatches: [
+      { id: 'Pool A-0', court: 'A', sideA: 'X', sideB: 'Y', status: 'running',   scheduledAt: '09:00' },
+      { id: 'Pool B-0', court: 'A', sideA: 'P', sideB: 'Q', status: 'scheduled', scheduledAt: '09:15',
+        ineligibleSides: { b: 'kiken-voluntary' } },
+      { id: 'Pool B-1', court: 'B', sideA: 'P', sideB: 'R', status: 'scheduled', scheduledAt: '09:20' },
+    ] };
+    expect(findNextPoolOnCourt(onlyBarred, 'Pool A', 'A')).toBeNull();
+
+    const withPoolC = { poolMatches: [
+      ...onlyBarred.poolMatches,
+      { id: 'Pool C-0', court: 'A', sideA: 'M', sideB: 'N', status: 'scheduled', scheduledAt: '09:30' },
+    ] };
+    const res = findNextPoolOnCourt(withPoolC, 'Pool A', 'A');
+    expect(res.name).toBe('Pool C');
+    expect(res.bouts.map(b => b.id)).toEqual(['Pool C-0']);
   });
 });
 
@@ -664,8 +689,32 @@ describe('TvIndividualBoard', () => {
     ] };
     const promotedMany = { competition: many, match: many.poolMatches[many.poolMatches.length - 1], isBracket: false };
     const strMany = JSON.stringify(TvIndividualBoard({ ...base, promoted: promotedMany }));
-    // 10 rows → scale = clamp(0.85, 7/10, 2.4) = 0.85
-    expect(strMany).toContain('"--msb-scale":0.85');
+    // 10 rows → scale = clamp(0.8, 7/10, 1.5) = 0.8
+    expect(strMany).toContain('"--msb-scale":0.8');
+  });
+
+  // The Up next strip can take three lines, and at 0.8 ten rows then do not
+  // all fit on a 4:3 or 5:4 screen: the last one is cut through its names.
+  it('shrinks ten rows further beside the Up next strip', () => {
+    const pool = (name, count) => Array.from({ length: count }, (_, i) => ({
+      id: `Pool ${name}-${i}`, court: 'B', sideA: `${name}a${i}`, sideB: `${name}b${i}`,
+      status: name === 'A' && i === 0 ? 'running' : 'scheduled', ipponsA: [], ipponsB: [],
+    }));
+    const mixed = { name: 'Indiv', kind: 'individual', teamSize: 0, format: 'mixed', poolMatches: [...pool('A', 10), ...pool('B', 3)] };
+    const str = JSON.stringify(TvIndividualBoard({ ...base, promoted: { competition: mixed, match: mixed.poolMatches[0], isBracket: false } }));
+    expect(str).toContain('"data-testid":"tvd-next-pool"');
+    expect(str).toContain('"--msb-scale":0.7');
+  });
+
+  // Ten rows and the Up next strip are taller than the board at their natural
+  // height, and a row below the edge can hide a called or running match. No
+  // layout runs here, so this pins the rules that let a row give up its room.
+  it('lets a row of a full board give up its spare room, so every row stays on screen', () => {
+    const css = readStylesheet();
+    const row = cssBlock(css, '.tvd-indiv-row');
+    expect(row).toMatch(/flex:\s*0 1 calc\(/);
+    expect(row).toMatch(/flex-direction:\s*column/);
+    expect(cssBlock(css, '.tvd-indiv-row .msb-row')).toMatch(/padding-block:\s*0/);
   });
 
   it('caps a LEAGUE board at 6 visible rows (windowed around the current match)', () => {
@@ -760,6 +809,21 @@ describe('TvIndividualBoard', () => {
       const k=kidsOf2(n)||[]; for(const c of [].concat(k)){const r=find(c); if(r) return r;} return null; })(tree);
     expect(rosterDiv).toBeTruthy();
     expect(rosterDiv.props.style.flexWrap).toBe('wrap');
+  });
+
+  it('lists only the next 3 bouts in the "Up next" strip, and counts them all', () => {
+    const bout = (id, at) => ({ id, court: 'B', sideA: `Aka ${id}`, sideB: `Shiro ${id}`, status: 'scheduled', scheduledAt: at });
+    const big = { name: 'Indiv', kind: 'individual', teamSize: 0, format: 'mixed', poolMatches: [
+      { ...bout('Pool A-0', '09:00'), status: 'running' },
+      bout('Pool B-0', '09:10'), bout('Pool B-1', '09:15'), bout('Pool B-2', '09:20'),
+      bout('Pool B-3', '09:25'), bout('Pool B-4', '09:30'),
+    ] };
+    const promoted = { competition: big, match: big.poolMatches[0], isBracket: false };
+    const str = JSON.stringify(TvIndividualBoard({ ...base, promoted }));
+    expect(str.split('"tvd-next-bout"').length - 1).toBe(3);
+    expect(str).toContain('Shiro Pool B-2');
+    expect(str).not.toContain('Shiro Pool B-3');
+    expect(str).toContain('5 bouts');
   });
 
   it('does NOT render the "Up next" pool strip when there is no following pool on this court', () => {

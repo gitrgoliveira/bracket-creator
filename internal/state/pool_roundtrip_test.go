@@ -152,6 +152,7 @@ func TestPoolMatchesReadsPreColumnFiles(t *testing.T) {
 	assert.Equal(t, "Kyoto", loaded[0].Winner, "the pre-existing columns still parse")
 	assert.Empty(t, loaded[0].DecisionBy)
 	assert.Nil(t, loaded[0].Encho)
+	assert.Nil(t, loaded[0].Call, "a row from before the mark reads as not called")
 	assert.Zero(t, loaded[0].ModifiedAt,
 		"an unstamped legacy row must read as 0, which ApplyByTimestamp treats as always-applies")
 }

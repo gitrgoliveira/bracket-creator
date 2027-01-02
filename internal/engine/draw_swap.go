@@ -755,6 +755,7 @@ func clonePoolMatches(matches []state.MatchResult) []state.MatchResult {
 	out := slices.Clone(matches)
 	for i := range out {
 		out[i].GroupStamps = maps.Clone(out[i].GroupStamps)
+		out[i].Call = out[i].Call.Clone()
 	}
 	return out
 }
@@ -773,11 +774,13 @@ func cloneBracket(b *state.Bracket) *state.Bracket {
 		out.Rounds[i] = slices.Clone(round)
 		for j := range out.Rounds[i] {
 			out.Rounds[i][j].GroupStamps = maps.Clone(out.Rounds[i][j].GroupStamps)
+			out.Rounds[i][j].Call = out.Rounds[i][j].Call.Clone()
 		}
 	}
 	if b.ThirdPlaceMatch != nil {
 		bm := *b.ThirdPlaceMatch
 		bm.GroupStamps = maps.Clone(bm.GroupStamps)
+		bm.Call = bm.Call.Clone()
 		out.ThirdPlaceMatch = &bm
 	}
 	out.DrawOrder = slices.Clone(b.DrawOrder)

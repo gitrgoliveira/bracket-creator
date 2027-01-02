@@ -8,7 +8,7 @@
 // statements, the API object and the window mirrors live in api_client.jsx; never
 // import api_client.jsx from here (it would run the outbox twice).
 
-import { writeWasRefusedForClock, isFinishedResultWrite } from './write_result.jsx';
+import { writeWasSuperseded, writeWasRefusedForClock, isFinishedResultWrite } from './write_result.jsx';
 import { CLOCK_SKEW as TAP_CLOCK_SKEW } from './score_events.jsx';
 import { mintedAddId } from './minted_members.jsx';
 import { _randomId } from './api_client_ids.jsx';
@@ -760,6 +760,18 @@ export function _sharedAnswerFor(key, d) {
     return { value };
 }
 
+// _claimSharedAnswer: runs this tab's onRefusal for an answer another tab
+// shared: an error, or the 200 {applied: false} refusal of a call to court
+// (mp-pk7t), which settles as a value. It raises no alert: the sending tab did.
+export function _claimSharedAnswer(key, d, answer) {
+    if (!answer) return;
+    const v = answer.value;
+    if (answer.error) _claimRefusal(key, answer.error);
+    else if (d.kind === 'called' && writeWasSuperseded(v) && !writeWasRefusedForClock(v)) {
+        _claimRefusal(key, late._calledRefusal(d, 200, v));
+    }
+}
+
 // _settleAnsweredElsewhere: the entries of `base` that another tab already
 // sent are settled with its answer, never sent again. Asked once this tab holds
 // the base's lease, which the other tab gave up after it stored the answer.
@@ -771,7 +783,7 @@ export function _settleAnsweredElsewhere(base) {
         if (_baseOf(k) !== base || d.kind === 'evt' || _inFlight.has(d)) continue;
         const answer = _sharedAnswerFor(k, d);
         if (!answer) continue;
-        if (answer.error) _claimRefusal(k, answer.error);
+        _claimSharedAnswer(k, d, answer);
         if (_dequeue(k, d, answer)) settled = true;
     }
     if (settled) _persistQueue();
@@ -827,9 +839,9 @@ export function _newEntryKey(base) {
     return `${base}${QUEUE_ENTRY_SEP}${Date.now().toString(36)}.${_entrySeq.toString(36)}.${_randomId().slice(0, 8)}`;
 }
 
-// _entryStamp: the order an entry replays in: the stamp its payload carries
-// (when the operator made the change, server-relative), or, for a write with
-// none (a lineup), when it was queued.
+// _entryStamp: an entry's stamp: the one its payload carries (when the
+// operator made the change, server-relative), or, for a write with none (a
+// lineup), when it was queued. It is the replay order too (_orderStamp).
 export function _entryStamp(d) {
     const p = d && d.payload;
     const s = Number(p && p.modifiedAt);
@@ -845,10 +857,17 @@ export function _entryStamp(d) {
     return Number(d && d.enqueuedAt) || 0;
 }
 
+// _orderStamp: an entry's place in its base's replay order: its stamp, except
+// that a call whose stamp was raised as it was sent (_sendEntry) keeps the
+// place of the one it was made with, held in sortStamp.
+function _orderStamp(d) {
+    return Number(d && d.sortStamp) || _entryStamp(d);
+}
+
 // _byEntryOrder: the ONE replay order. By stamp, then by when it was queued,
 // then by key, so it is total and the same in every tab.
 export function _byEntryOrder([ka, a], [kb, b]) {
-    return (_entryStamp(a) - _entryStamp(b))
+    return (_orderStamp(a) - _orderStamp(b))
         || ((Number(a && a.enqueuedAt) || 0) - (Number(b && b.enqueuedAt) || 0))
         || (ka < kb ? -1 : ka > kb ? 1 : 0);
 }

@@ -38,9 +38,11 @@ type StampedFile struct {
 var FingerprintStampedFiles = []StampedFile{
 	{
 		// A decision re-sent at a new stamp moves all three; a rescore that
-		// changes nothing moves none of them.
+		// changes nothing moves none of them. A call to court (Call) is no
+		// stamp, but a call, an undo or a call's end is nothing worth a new
+		// copy, and a restore brings no call back.
 		Name:   "pool-matches.csv",
-		Fields: []string{"ModifiedAt", "GroupStamps", "ScoreVersion"},
+		Fields: []string{"ModifiedAt", "GroupStamps", "ScoreVersion", "Call"},
 		parse: func(_ string, raw []byte) (any, error) {
 			results, err := parsePoolMatchesBytes(raw)
 			return &results, err
@@ -49,7 +51,7 @@ var FingerprintStampedFiles = []StampedFile{
 	},
 	{
 		Name:   "bracket.json",
-		Fields: []string{"ModifiedAt", "GroupStamps", "ScoreVersion"},
+		Fields: []string{"ModifiedAt", "GroupStamps", "ScoreVersion", "Call"},
 		parse:  func(_ string, raw []byte) (any, error) { return parseBracketBytes(raw) },
 		encode: func(v any) ([]byte, error) { return json.MarshalIndent(v.(*Bracket), "", "  ") },
 	},
@@ -265,18 +267,19 @@ func zeroNamedFields(v reflect.Value, names map[string]bool) {
 	}
 }
 
-// encodePoolMatchesCSV writes results in pool-matches.csv's format, column for
-// column as savePoolMatchesLocked does.
+// encodePoolMatchesCSV writes results in pool-matches.csv's format. It is the
+// one writer of it: savePoolMatchesLocked, the fingerprint and a restore's
+// staging (redateCallsInBackup) all use it.
 func encodePoolMatchesCSV(results []MatchResult) ([]byte, error) {
 	var buf bytes.Buffer
 	writer := csv.NewWriter(&buf)
 	if err := writer.Write(poolMatchHeader()); err != nil {
 		return nil, err
 	}
-	for i := range results {
+	for _, r := range results {
 		row := make([]string, len(poolMatchColumns))
 		for c, col := range poolMatchColumns {
-			row[c] = col.put(&results[i])
+			row[c] = col.put(&r)
 		}
 		if err := writer.Write(row); err != nil {
 			return nil, err

@@ -28,6 +28,7 @@ import { isTeamDefaultWinDecision } from './team_default_credit.jsx';
 import { struckIppons, realIppons } from './result_slot.jsx';
 import { acceptTap, useArmedConfirm } from './tap_guard.jsx';
 import { useLatestRef } from './latest_ref.jsx';
+import { useLetterKeys, LetterKeysSwitch } from './letter_keys.jsx';
 import { firstResultAsks, confirmFirstResult, firstResultKept } from './first_result_confirm.jsx';
 // bc-evts: the board of a running match (tapBoardOf) is the server's copy with
 // this device's pending taps folded on, by the JS replay port.
@@ -483,14 +484,17 @@ function IpponLegend({ isNaginata }) {
 // discoverable instead of hidden in the code.
 // hasNav / canClose: whether ←/→ and Esc actually do something on this host.
 // A key that does nothing is never listed (the inline court console wires
-// neither), and with nothing to list the hint renders nothing at all.
+// neither, and the letters can be switched off), and with nothing to list the
+// hint renders nothing at all. Above it, on any pointer, the letter-key switch
+// wherever there are point keys to switch.
 function ScoringShortcutHint({ pointKeys = "", hasNav = false, canClose = false }) {
+  const lettersOn = useLetterKeys();
   const kbd = {
     fontFamily: "var(--font-mono)", fontSize: 11, padding: "1px 5px",
     border: "1px solid var(--line)", borderRadius: 4, background: "var(--surface)",
     color: "var(--ink-3)", margin: "0 1px",
   };
-  const keys = pointKeys ? [...pointKeys] : [];
+  const keys = lettersOn ? [...pointKeys] : [];
   // Each group is its keys and the words they do; the groups are a list
   // separated by semicolons (the points group already holds a comma).
   const groups = [];
@@ -507,20 +511,24 @@ function ScoringShortcutHint({ pointKeys = "", hasNav = false, canClose = false 
   if (canClose) {
     groups.push({ key: "close", lead: <kbd style={kbd}>Esc</kbd>, words: "close" });
   }
-  if (groups.length === 0) return null;
   return (
-    <div
-      className="scoring-shortcut-hint"
-      data-testid="scoring-modal-shortcut-hint"
-      aria-hidden="true"
-    >
-      {groups.map((g, i) => (
-        <React.Fragment key={g.key}>
-          {g.lead}
-          <span>{i < groups.length - 1 ? `${g.words};` : g.words}</span>
-        </React.Fragment>
-      ))}
-    </div>
+    <>
+      {pointKeys && <LetterKeysSwitch />}
+      {groups.length > 0 && (
+        <div
+          className="scoring-shortcut-hint"
+          data-testid="scoring-modal-shortcut-hint"
+          aria-hidden="true"
+        >
+          {groups.map((g, i) => (
+            <React.Fragment key={g.key}>
+              {g.lead}
+              <span>{i < groups.length - 1 ? `${g.words};` : g.words}</span>
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 

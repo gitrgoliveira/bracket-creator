@@ -242,7 +242,7 @@ describe('AdminShiaijo Up-Next start vs a clock_skew refusal (bc-cse)', () => {
     const onEditScore = vi.fn().mockResolvedValue({ applied: false, reason: 'clock_skew', serverNowMs: 1 });
     renderPage(onEditScore);
 
-    const btn = [...document.querySelectorAll('button')].find(b => (b.textContent || '').trim() === 'Start match');
+    const btn = [...document.querySelectorAll('.shiaijo-upnext__card button')].find(b => b.textContent.startsWith('Start match'));
     expect(btn).toBeTruthy();
     await act(async () => { btn.click(); });
 
@@ -258,7 +258,7 @@ describe('AdminShiaijo Up-Next start vs a clock_skew refusal (bc-cse)', () => {
     tournamentMatchesSpy.mockImplementation(() => [scheduledMatch]);
     const onEditScore = vi.fn().mockResolvedValue({ id: 'r1-m0', status: 'running' });
     renderPage(onEditScore);
-    const btn = [...document.querySelectorAll('button')].find(b => (b.textContent || '').trim() === 'Start match');
+    const btn = [...document.querySelectorAll('.shiaijo-upnext__card button')].find(b => b.textContent.startsWith('Start match'));
     await act(async () => { btn.click(); });
     expect([...document.querySelectorAll('[role=alert]')].length).toBe(0);
   });

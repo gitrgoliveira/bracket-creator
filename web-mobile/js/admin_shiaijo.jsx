@@ -10,8 +10,20 @@
 // court order, and Next is the court's next match of any competition (FR15).
 //
 // Data comes from window.tournamentMatches(tournament) (already cross-comp and
-// normalized in the admin console) filtered by court. The "Called" state is
-// local-only UI (per the brief; backend persistence is a follow-up).
+// normalized in the admin console) filtered by court. "Called" is kept by the
+// server on the match itself (called_mark.jsx), so a reload and every other
+// device show it; only which announcement this console made is its own memory
+// (admin_shiaijo_calls.jsx).
+//
+// Keyboard (admin_shiaijo_keys.jsx owns which key does what and when the keys
+// stay quiet; the page draws the highlight and the line that lists them):
+//   n / N → highlight the next match of the queue
+//   p / P → highlight the previous one
+//   c / C → call the highlighted match to court
+//   r / R → start the highlighted match
+// The highlight starts on the Next card. C and R do what that match's own
+// buttons do, except that R asks before it sends a running bout back. The score
+// editor's own keys are unchanged (admin_scoring_shared.jsx).
 
 import { createTimerPool } from './timer_pool.jsx';
 import { Icon } from './icon.jsx';
@@ -44,7 +56,7 @@ import {
 import { isBarredMatch, sideBarredByDecision, involvesCompetitor } from './ineligible_match.jsx';
 import { confirmLeave, leaveThen } from './unsaved_entries.jsx';
 import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, applyBronzeLoserLocal } from './admin_shiaijo_feed.jsx';
-import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo } from './admin_shiaijo_queue.jsx';
+import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo, queueAsDrawn, highlightSentence, KeyCap } from './admin_shiaijo_queue.jsx';
 import { ShiaijoContext } from './admin_shiaijo_context.jsx';
 // The start, pick and correct flow, the court calls and the match moves are
 // hooks the page calls on every render, in that order, so functions flow one
@@ -53,6 +65,8 @@ import { ShiaijoContext } from './admin_shiaijo_context.jsx';
 import { useCourtStart, ShiaijoUpNextCard } from './admin_shiaijo_start.jsx';
 import { useCourtCalls } from './admin_shiaijo_calls.jsx';
 import { useCourtMoves, ShiaijoConfirms } from './admin_shiaijo_moves.jsx';
+import { useConsoleKeys } from './admin_shiaijo_keys.jsx';
+import { useLetterKeys, LetterKeysSwitch } from './letter_keys.jsx';
 import { noteFirstResultCompetitions } from './first_result_confirm.jsx';
 // One tab runs each shiaijo (bc-sseq FR9): the mark under the top bar, Take
 // control, and the check every console handler below makes before it writes.
@@ -146,6 +160,35 @@ function nextElsewhereText(next) {
     return `Next is from ${next.compName || "another competition"}. Start it from the Next card.`;
 }
 
+// QueueKeyLine: the line under the letter-key switch that lists the keyboard
+// shortcuts that work now, or says why they are quiet. Pressing a button gives
+// it the focus, which changes the line; an open layer (dialog, popover, inline
+// question or tooltip) hides both wordings, and so does the switch turned off.
+// Both share one place (.hint-slot) and any line not shown keeps its room
+// (.holds-space): nothing moves when the wording changes or hides. Hidden from
+// screen readers, which read the buttons' aria-keyshortcuts.
+function QueueKeyLine({ lettersOn, keysOff, layerOpen, canCall, canStart }) {
+    const listed = lettersOn && !layerOpen;
+    const lines = [
+        { id: "keys", shown: listed && !keysOff, words: (
+            <>
+                <KeyCap>N</KeyCap><KeyCap>P</KeyCap><span>next/previous match{(canCall || canStart) && ";"}</span>
+                {canCall && <><KeyCap>C</KeyCap><span>call{canStart && ";"}</span></>}
+                {canStart && <><KeyCap>R</KeyCap><span>start</span></>}
+            </>
+        ) },
+        { id: "off", shown: listed && keysOff, words: <span>Keys are off while a button or field is selected. Click an empty part of the page to use them.</span> },
+    ];
+    return (
+        <div className="hint-slot" aria-hidden="true">
+            {lines.map(({ id, shown, words }) => (
+                <div key={id} data-testid={shown ? "queue-shortcut-hint" : undefined}
+                    className={`queue-shortcut-hint${shown ? "" : " holds-space"}`}>{words}</div>
+            ))}
+        </div>
+    );
+}
+
 function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, onMoveCourt, onLogout, onViewerMode, password, showToast, tweaks, onSwitchCourt }) {
     // Normalize once: filterMatchesByCourt trims its param, so a bookmarked URL
     // with stray whitespace must use the trimmed value everywhere.
@@ -157,15 +200,6 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // first (leaveEditorConfirmed), and Send back to queue says so in its own
     // confirm.
     const editorUnsavedRef = useRef(null);
-    // The newest court call this console made per match, keyed by matchKey, as
-    // { id, msg, endsAt, answered }: the announcement id the device made and
-    // the text sent, so the call can be withdrawn once its match leaves
-    // scheduled (bc-cdbl), and when its time is over (endsAt, in the server's
-    // clock frame: made-at plus CALL_MINUTES until the server answers, then the
-    // expiry it answered). A reload forgets them; the 5-minute expiry is the
-    // backstop. Declared ahead of the court feed's handler, which withdraws one;
-    // the calls hook (useCourtCalls, admin_shiaijo_calls.jsx) keeps it.
-    const callIdsRef = useRef(new Map());
     // Bound by the calls hook's layout effect to the render's withdrawCall,
     // for the court feed's handler below, which is set up before that hook is
     // called and runs on an event, after the commit has bound it.
@@ -500,13 +534,15 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                     }
                     if (event.type === "match_updated") {
                         showRunningPush(event);
-                        // A push naming another court takes this console's call down.
+                        // A push naming another court takes any call for the
+                        // match down, whether this console made it or another
+                        // did.
                         const d = event.data;
                         const { court: pushedCourt, mid } = eventMatchCourt(d);
                         if (pushedCourt !== null && d.competitionId != null && mid != null) {
                             const key = matchKey({ compId: d.competitionId, id: mid });
-                            if (callIdsRef.current.has(key) && pushedCourt !== String(court || "")) {
-                                if (withdrawCallRef.current) withdrawCallRef.current(key);
+                            if (pushedCourt !== String(court || "") && withdrawCallRef.current) {
+                                withdrawCallRef.current(key);
                             }
                         }
                     }
@@ -932,7 +968,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // action area is a disabled fieldset, and every handler below asks
     // refusedNotHeld(controlRef) before it acts (the outbox's own gate,
     // court_control.jsx, refuses any write that still reaches it). The
-    // automatic withdrawal of this console's court calls is not gated:
+    // automatic withdrawal of court calls is not gated:
     // taking a call down is cleanup the new holder wants too.
     const control = useShiaijoControl(courtKnown ? court : "", password, showToast);
     const { controlRef, canWrite } = control;
@@ -962,10 +998,10 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         startingKey, setStartingKey, startError, setStartError, setPickedKey, setCorrectingKey, setStartedFrom,
         markSentBackHere, controlRef,
     });
-    // Call to court and its withdrawal (useCourtCalls, admin_shiaijo_calls.jsx),
+    // Call to court, Undo call and the withdrawal (useCourtCalls, admin_shiaijo_calls.jsx),
     // which binds withdrawCallRef for the court feed's handler.
-    const { callingKey, isCalled, callToCourt, withdrawCall } = useCourtCalls({
-        court, password, showToast, mountedRef, callIdsRef, withdrawCallRef,
+    const { callingKey, isAnnounced, callToCourt, undoCall, withdrawCall } = useCourtCalls({
+        court, password, showToast, mountedRef, withdrawCallRef,
         courtComps, courtCompetitions, courtMatchesRaw, tournament, controlRef,
     });
 
@@ -1100,10 +1136,42 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // switches the console to that competition first (FR15), the switch the
     // competition picker makes by hand, so what the console shows follows the
     // bout the operator starts. The start itself is the usual tap (tapStart).
-    const startSwitching = (m, ev) => {
+    const showCompetitionOf = (m) => {
         if (m && m.compId && m.compId !== effectiveCompId) setSelectedCompId(m.compId);
+    };
+    const startSwitching = (m, ev) => {
+        showCompetitionOf(m);
         tapStart(m, ev);
     };
+
+    // The keyboard shortcuts (useConsoleKeys). C calls as the match's own Call
+    // button does, disabled while that call is out included. R starts as its
+    // Start match does, and asks first while a bout is running, so the console
+    // switches competition only once the start has gone out.
+    const canAnnounce = !!window.API && typeof window.API.sendAnnouncement === "function";
+    const queueKeys = useConsoleKeys({
+        matches: upNext ? [upNext, ...queueAsDrawn(upcomingQueueMatches)] : [],
+        queueShown: courtKnown && queueOpen,
+        canWrite,
+        onCall: canAnnounce ? (m, ev) => { if (callingKey !== matchKey(m)) callToCourt(m, ev); } : null,
+        onStart: (m, ev) => tapStart(m, ev, { byKey: true, onStarted: () => showCompetitionOf(m) }),
+    });
+    // A touch screen draws no keys (styles.css) and no key line, and the frame
+    // only once N or P shows that a keyboard is in use. With the letter keys
+    // switched off no match is marked at all.
+    const touchScreen = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    const lettersOn = useLetterKeys();
+    const keyMarks = {
+        highlightKey: lettersOn ? queueKeys.highlightKey : null,
+        framed: !touchScreen || queueKeys.presses > 0,
+        canCall: canWrite && canAnnounce,
+        canStart: canWrite,
+    };
+    const queueRef = useRef(null);
+    useEffect(() => {
+        const target = queueKeys.presses > 0 && queueRef.current && queueRef.current.querySelector(".is-key-target");
+        if (target) target.scrollIntoView({ block: "nearest" });
+    }, [queueKeys.presses]);
 
     // "Which pool is next" for the context panel: the first upcoming pool on
     // this court (within the selected comp) whose pool differs from the one
@@ -1359,7 +1427,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 <Icon name="chevron-right" size={14} />
                             </button>
                         )}
-                        <div className="shiaijo__queue" id="shiaijo-queue">
+                        <div className={`shiaijo__queue${queueKeys.keysOff || queueKeys.layerOpen ? " keys-off" : ""}`} id="shiaijo-queue" ref={queueRef}>
                             {/* This header button stays mounted throughout; only hidden
                                 while collapsed (the queue's display: none). Expanding
                                 unmounts the rail button above; the toggleQueue/queueOpen
@@ -1376,6 +1444,18 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 <span>Queue</span>
                                 <span className="shiaijo-queue__head-action"><Icon name="chevron-left" size={12} className="icon-lead" />Hide</span>
                             </button>
+                            {queueOpen && queueKeys.highlightKey && (
+                                <div className={`queue-keys${canWrite ? "" : " queue-keys--view"}`}>
+                                    <LetterKeysSwitch />
+                                    {!touchScreen && <QueueKeyLine lettersOn={lettersOn} keysOff={queueKeys.keysOff} layerOpen={queueKeys.layerOpen} canCall={keyMarks.canCall} canStart={keyMarks.canStart} />}
+                                </div>
+                            )}
+                            {/* Always in the page, so a screen reader hears
+                                what N and P put in it: the match C and R act
+                                on. */}
+                            <div className="sr-only" aria-live="polite" data-testid="queue-highlight-said">
+                                {queueKeys.presses > 0 && keyMarks.highlightKey ? highlightSentence(queueKeys.highlighted) : ""}
+                            </div>
                             {alsoWaiting && (
                                 <p className="shiaijo-also" data-testid="shiaijo-also">
                                     <span className="shiaijo-also__lead">Also waiting here:</span> {alsoWaiting}
@@ -1394,12 +1474,14 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 <ShiaijoUpNextCard
                                     upNext={upNext} paceLookup={paceLookup} notice={upNextNotice}
                                     starting={startingKey === matchKey(upNext)}
-                                    called={isCalled(matchKey(upNext))} calling={callingKey === matchKey(upNext)}
+                                    announced={isAnnounced(matchKey(upNext))} calling={callingKey === matchKey(upNext)}
                                     onStart={(ev) => startSwitching(upNext, ev)}
                                     onEnterLineup={() => openLineup(upNext)}
-                                    onCall={window.API && typeof window.API.sendAnnouncement === "function" ? (ev) => callToCourt(upNext, ev) : null}
+                                    onCall={canAnnounce ? (ev) => callToCourt(upNext, ev) : null}
+                                    onUndoCall={canWrite ? undoCall : null}
                                     onMoveDown={window.API && typeof window.API.updateMatchTime === "function" && queueList.length > 1 && matchKey(queueList[queueList.length - 1]) !== matchKey(upNext) ? () => moveMatch(upNext, "down") : null}
                                     fromComp={upNext.compId !== effectiveCompId ? (upNext.compName || "another competition") : ""}
+                                    keys={keyMarks}
                                 />
                             )}
 
@@ -1413,9 +1495,10 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     courts={courts} onMoveCourt={requestMoveCourt}
                                     onMove={moveMatch} onEnterLineup={openLineup}
                                     onPick={startSwitching} noticeFor={(m) => startNoticeFor(matchKey(m))}
-                                    onCall={callToCourt} callingKey={callingKey} isCalled={isCalled} startingKey={startingKey}
+                                    onCall={callToCourt} onUndoCall={canWrite ? undoCall : null}
+                                    callingKey={callingKey} startingKey={startingKey}
                                     scheduled={queueList}
-                                    password={password}
+                                    password={password} keys={keyMarks}
                                 />
                             )}
                             </fieldset>

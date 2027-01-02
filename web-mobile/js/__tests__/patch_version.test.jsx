@@ -134,6 +134,48 @@ describe('push-wins: a match pushed after a refetch was sent keeps the pushed co
     });
 });
 
+// mp-pk7t: a call to court writes no result stamp and no score version, so its
+// own stamp orders two copies that agree on both.
+describe('a refetch that left before a call to court', () => {
+    const mark = { on: true, at: 100, court: 'A', sideAId: 'p1', sideBId: 'p2' };
+    const m = (over) => ({ id: 'm1', status: 'scheduled', modifiedAt: 50, ...over });
+    const detail = (match) => ({ config: { id: 'c1' }, poolMatches: [match] });
+    const callOf = (out) => out.poolMatches[0].call;
+
+    // A draw discarded and drawn again reuses the match ids, with no stamps and
+    // no mark: a page that missed the discard takes the fetched match as it is.
+    it('a redrawn, never-scored match fetched after the push takes no mark', () => {
+        const redrawn = { id: 'm1', status: 'scheduled' };
+        expect(keepNewerMatches({ poolMatches: [{ ...redrawn, call: mark }] }, { poolMatches: [redrawn] }).poolMatches[0]).toBe(redrawn);
+        const ledger = createPushLedger();
+        const held = ledger.push(detail(redrawn), 'c1', {
+            type: 'match_updated', data: { competitionId: 'c1', result: { ...redrawn, call: mark } },
+        });
+        expect(callOf(ledger.detail()(held, detail(redrawn)))).toBeUndefined();
+    });
+
+    it('keeps the call pushed while it was out, on a match scored before too', () => {
+        for (const over of [{}, { scoreVersion: 4 }]) {
+            const ledger = createPushLedger();
+            const keep = ledger.detail();
+            const held = ledger.push(detail(m(over)), 'c1', {
+                type: 'match_updated', data: { competitionId: 'c1', result: m({ ...over, call: mark }) },
+            });
+            expect(callOf(held)).toEqual(mark);
+            expect(callOf(keep(held, detail(m(over))))).toEqual(mark);
+        }
+    });
+
+    it('a later call in the answer is kept over the copy pushed while it was out', () => {
+        const ledger = createPushLedger();
+        const keep = ledger.detail();
+        const held = ledger.push(detail(m()), 'c1', {
+            type: 'match_updated', data: { competitionId: 'c1', result: m({ scheduledAt: '10:30' }) },
+        });
+        expect(callOf(keep(held, detail(m({ call: mark }))))).toBe(mark);
+    });
+});
+
 describe('a court console board with unsent taps (bc-dfol)', () => {
     const board = (over) => run({ ipponsA: ['M'], unsent: true, ...over });
     const KEEP = 20000;

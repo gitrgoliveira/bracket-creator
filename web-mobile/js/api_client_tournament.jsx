@@ -255,17 +255,19 @@ export const tournamentApi = {
         return res.json();
     },
     // bc-obox A1: a court call withdrawn, an outbox entry in the call's base,
-    // so it goes after the call's send. `settled` resolves true once the call
-    // is down, a 404 included (it is already gone: it expired, or another
-    // console withdrew it first, which is the outcome asked for, bc-cdbl); a
-    // refusal rejects. A withdrawal made while the call's send is still
-    // queued and not yet out takes the send out of the outbox, so the venue
-    // screens never show a call already taken back: the send settles
-    // { discarded: true, withdrawn: true }. The withdrawal is queued all the
-    // same: another tab of this device may have that send out, and it can land
-    // after the withdrawal does. The server remembers a withdrawal it could not
-    // match (AnnouncementStore.Remove) and records the late send without
-    // showing it, so the answer is a 404 or a 200, either one is done.
+    // so it goes after the call's send. It is stamped (`modifiedAt`): held
+    // offline, it never takes down a call another console made after it.
+    // `settled` resolves true once nothing is left to take down, a 404
+    // included (it expired, another console withdrew it first, or a later
+    // call replaced it, bc-cdbl); a refusal rejects. A withdrawal made while
+    // the call's send is still queued and not yet out takes the send out of the
+    // outbox, so the venue screens never show a call already taken back: the
+    // send settles { discarded: true, withdrawn: true }. The withdrawal is
+    // queued all the same: another tab of this device may have that send out,
+    // and it can land after the withdrawal does. The server remembers a
+    // withdrawal it could not match (AnnouncementStore.Remove) and records the
+    // late send without showing it, so the answer is a 404 or a 200, either one
+    // is done.
     async deleteAnnouncement(id, password, opts = {}) {
         const base = _announceBase(id);
         const send = _entriesFor(base).find(([k, d]) => d.kind === 'announce' && !_inFlight.has(d) && !_isFollowed(k));
@@ -276,7 +278,7 @@ export const tournamentApi = {
         return _outboxWrite({
             kind: 'announce-remove', compID: '', matchID: '', method: 'DELETE',
             url: `/api/announcements/${encodeURIComponent(id)}`,
-            payload: {}, password, onRefusal: opts && opts.onRefusal, base,
+            payload: { modifiedAt: _serverNowMs() }, password, onRefusal: opts && opts.onRefusal, base,
             label: _courtCallLabel(opts && opts.message),
         });
     },

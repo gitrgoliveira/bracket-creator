@@ -10,13 +10,14 @@ import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, apply
 import { BRANDING_DEFAULTS } from './branding_theme.jsx';
 import {
   queuedWritesNoun, supersededAlertText, displacedAlertText, courtDisplacedAlertText,
-  tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText,
+  tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText, heldWriteWhatWhere,
 } from './write_result.jsx';
 import { VersionBanner } from './version_banner.jsx';
 import { modeCrossesBundle, handCredentialAcross, takeCrossingCredential, crossingSignsIn, askBeforeCrossing, rememberSoughtPage, takeSoughtPage, loadPage } from './bundle_crossing.jsx';
 import { PublicHeldWrites, heldElsewhereKeptText } from './held_writes_panel.jsx';
 import { tapWords } from './match_history_view.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
+import { useDialogFocus } from './dialog_focus.jsx';
 import { tournamentShowsEveryName } from './competition_shape.jsx';
 import { pushToast } from './toast_queue.jsx';
 import { queueMoveCourts, sharesCourtDay, sharesDay } from './court_queue.jsx';
@@ -532,6 +533,12 @@ export function queueAlertMessage(alert) {
     // tap stands; the sentence names the competitor and what they are now.
     case "checkin_superseded":
       return alert.detail || `${n} check-ins were changed on another desk. Check the list.`;
+    // mp-pk7t: a call to court, or its undo, the match no longer fits (or no
+    // longer exists): the card shows the server's copy. The server's sentence
+    // names the match, but every competition has a "Pool A match 1", so the
+    // alert names the competition's.
+    case "called_refused":
+      return `Not saved: ${heldWriteWhatWhere({ kind: "called", called: alert.called, where: alert.where })}. ${alert.detail || "Check the match."}`;
     case "server_error":
       // The outbox sends each match's writes strictly in order (bc-evts F1), so
       // a write the server keeps refusing holds back THAT match's later changes
@@ -597,8 +604,9 @@ export function queueAlertToastType(alert) {
   if (alert && (alert.kind === "displaced" || alert.kind === "tap_applied" || alert.kind === "court_replaced")) return "info";
   // The change was kept; a carried lineup could not follow it (F5). A
   // check-in another desk changed later stands as that desk left it: the
-  // screen changed under the operator, which they are warned of.
-  if (alert && (alert.kind === "lineup_warning" || alert.kind === "checkin_superseded")) return "warning";
+  // screen changed under the operator, which they are warned of. So does a
+  // match whose call to court was refused.
+  if (alert && (alert.kind === "lineup_warning" || alert.kind === "checkin_superseded" || alert.kind === "called_refused")) return "warning";
   return alert && alert.kind === "sent" ? "success" : "error";
 }
 
@@ -2859,19 +2867,28 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
   const [slow, setSlow] = useState(false);
   window.useEscapeToClose(onClose);
   // AuthModal can be dismissed by backdrop click / Escape during the
-  // in-flight fetch (the input/submit are disabled while checking but
-  // the dismissal paths aren't). Without this guard the post-await
-  // setErr / setChecking would fire on a torn-down modal. Same shape
-  // as the admin-side mountedRef pattern.
+  // in-flight fetch (the input is read-only and the button disabled while
+  // checking, but the dismissal paths stay open). Without this guard the
+  // post-await setErr / setChecking would fire on a torn-down modal. Same
+  // shape as the admin-side mountedRef pattern.
   const mountedRef = useRef(true);
   useEffect(() => () => { mountedRef.current = false; }, []);
   // bc-cfbd: the bounce of the tap that opened the modal must not reach its
   // backdrop or its buttons.
   const { openedRef, onClickCapture } = useOpenedTapGuard();
+  // Focus goes into the dialog, stays in it and goes back to the control that
+  // opened it; the password box is the one marked autofocus.
+  const boxRef = useRef(null);
+  useDialogFocus(boxRef);
+  const inputRef = useRef(null);
 
   const submit = async (e) => {
     e.preventDefault();
     if (pw === "") { setErr("Enter a password."); return; }
+    // The check disables the button, which would drop its focus to the page
+    // behind: the password box takes it, and stays focusable (read-only, not
+    // disabled) for the same reason.
+    inputRef.current.focus({ preventScroll: true });
     setChecking(true);
     setSlow(false);
     setErr("");
@@ -2908,9 +2925,9 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
     // below the mp-udb announcement overlay at 900); without this the sign-in
     // dialog could be obscured by chrome or by announcement cards.
     <div className="modal-backdrop" ref={openedRef} onClick={onClose} onClickCapture={onClickCapture} style={{ zIndex: 1000 }}>
-      <div className="modal auth" onClick={(e) => e.stopPropagation()}>
+      <div className="modal auth" ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={(e) => e.stopPropagation()}>
         <img src="/api/branding/logo" onError={(e) => { e.target.onerror = null; e.target.src = "/logo.jpeg"; }} alt="Tournament logo" className="auth__logo" decoding="async" />
-        <div className="auth__title">{reauth ? "Sign in to save" : "Admin sign in"}</div>
+        <div className="auth__title" id="auth-title">{reauth ? "Sign in to save" : "Admin sign in"}</div>
         <div className="auth__sub">
           {reauth
             ? "Results saved on this device have not reached the server because the admin password changed. Enter the current password to save them."
@@ -2921,17 +2938,21 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
             <label className="field__label field__label--required" htmlFor="admin-password">Password</label>
             <input
               autoFocus
+              ref={inputRef}
               className="input"
               type="password"
               id="admin-password"
               aria-required="true"
+              aria-invalid={err ? "true" : undefined}
+              aria-describedby={err ? "admin-password-error" : undefined}
               name="password"
               value={pw}
               onChange={(e) => { setPw(e.target.value); setErr(""); }}
               placeholder="••••••••"
-              disabled={checking}
+              readOnly={checking}
+              aria-disabled={checking}
             />
-            {err && <div className="auth__error">{err}</div>}
+            {err && <div className="auth__error" id="admin-password-error" role="alert">{err}</div>}
             {checking && slow && <div className="auth__sub" role="status">{SIGN_IN_SLOW_MESSAGE}</div>}
           </div>
           <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={checking}>{checking ? "Checking…" : "Sign in"}</button>

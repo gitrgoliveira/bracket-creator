@@ -573,6 +573,27 @@ func (w *pdlWorld) addDrawContent(t *testing.T, c *pdlComp) {
 	}
 }
 
+// waitingMatch is a scheduled match of a draft on a shiaijo, both its sides
+// known and neither barred.
+func (w *pdlWorld) waitingMatch(t *testing.T, compID string) state.MatchResult {
+	t.Helper()
+	barred := w.byID[compID].side
+	matches, err := w.lw.store.LoadPoolMatches(compID)
+	require.NoError(t, err)
+	bracket, err := w.lw.store.LoadBracket(compID)
+	require.NoError(t, err)
+	for _, bm := range state.BracketMatchesInDrawOrder(bracket) {
+		matches = append(matches, state.MatchResult{ID: bm.ID, SideAID: bm.SideAID, SideBID: bm.SideBID, Court: bm.Court, Status: bm.Status})
+	}
+	for _, m := range matches {
+		if m.Status == state.MatchStatusScheduled && m.Court != "" && m.SideAID != "" && m.SideBID != "" && m.SideAID != barred && m.SideBID != barred {
+			return m
+		}
+	}
+	t.Fatalf("%s: no waiting match to call", compID)
+	return state.MatchResult{}
+}
+
 // openStreams opens a public, a reveal and an organiser stream that replay
 // from the start of the history.
 func (w *pdlWorld) openStreams(t *testing.T) map[string]*leakStreamConn {
@@ -684,6 +705,21 @@ func TestPublicDrawLeak(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		courtMove := w.lastEvent(t, EventMatchUpdated, pools.id)
 
+		// The call to court of a waiting match of a pool draft and of a
+		// knockout draft, which the organiser may make before publishing.
+		var courtCalls []historyEntry
+		for _, id := range []string{"draw-names", "draw-knockout"} {
+			waiting := w.waitingMatch(t, id)
+			rec := w.lw.admin(http.MethodPut, "/api/competitions/"+id+"/matches/"+url.PathEscape(waiting.ID)+"/called", map[string]any{
+				"called": true, "court": waiting.Court, "sideAId": waiting.SideAID, "sideBId": waiting.SideBID, "modifiedAt": time.Now().UnixMilli(),
+			})
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			require.Contains(t, rec.Body.String(), `"applied":true`)
+			e := w.lastEvent(t, EventMatchUpdated, id)
+			require.Contains(t, e.payload, `"call":{"on":true`)
+			courtCalls = append(courtCalls, e)
+		}
+
 		swiss := w.byID["draw-swiss"]
 		rec = w.lw.admin(http.MethodPut, "/api/competitions/"+swiss.id+"/matches/"+url.PathEscape(swiss.match)+"/time", map[string]any{"scheduledAt": pdlMovedTime})
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
@@ -697,6 +733,7 @@ func TestPublicDrawLeak(t *testing.T) {
 		})
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		lineup := w.lastEvent(t, EventLineupUpdated, team.id)
+		withheld := append(courtCalls, courtMove, lineup)
 
 		// Every catalogue event that carries a draw, for every hidden draft,
 		// carrying one of its numbers.
@@ -722,7 +759,7 @@ func TestPublicDrawLeak(t *testing.T) {
 
 		bodies := w.closeStreams(t, conns)
 		org := pdlFrames(t, bodies["organiser"])
-		for _, e := range []historyEntry{courtMove, lineup} {
+		for _, e := range withheld {
 			f, ok := org[e.seq]
 			if assert.True(t, ok, "the organiser's stream was sent %s of %s", e.typ, e.compID) {
 				assert.True(t, f.hasData(), "the organiser's stream carries %s of %s as broadcast", e.typ, e.compID)
@@ -732,8 +769,9 @@ func TestPublicDrawLeak(t *testing.T) {
 		w.checkStream(t, "public", bodies["public"], org)
 		w.checkStream(t, "reveal", bodies["reveal"], org)
 
-		// Replayed one by one, the court move and the lineup are withheld too.
-		for _, e := range []historyEntry{courtMove, lineup} {
+		// Replayed one by one, the calls, the court move and the lineup are
+		// withheld too.
+		for _, e := range withheld {
 			assert.False(t, w.replay(t, nil, e.seq).hasData(), "a public replay of %s of %s", e.typ, e.compID)
 			assert.False(t, w.replay(t, w.audiences[1].headers, e.seq).hasData(), "a reveal replay of %s of %s", e.typ, e.compID)
 		}

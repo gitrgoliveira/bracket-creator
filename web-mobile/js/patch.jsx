@@ -35,7 +35,7 @@
 // always loaded data.js first). The explicit import makes the
 // dependency a build-graph contract: esbuild will fail loudly rather
 // than fall through to a wrong-shape merge.
-import { mergeMatchPatch as _mergeMatchPatch, olderByScoreVersion, heldFromConsole, releaseConsoleBoard } from './data.jsx';
+import { mergeMatchPatch as _mergeMatchPatch, olderByScoreVersion, laterCall, heldFromConsole, releaseConsoleBoard } from './data.jsx';
 import { normalizeMatch, buildPlayerMap } from './api_serializers.jsx';
 import { isBarredMatch } from './ineligible_match.jsx';
 import { compareCourtQueue, courtQueueEntriesOf, withCourtQueuePositions } from './court_queue.jsx';
@@ -502,6 +502,7 @@ function mapMatches(comp, fn) {
 // after that keeps the pushed copy when the fetched copy carries no
 // scoreVersion or a lower one than the held copy's (olderByScoreVersion; a
 // fetched copy at or above it is the server's newer word and replaces it).
+// Either way the later call to court of the two stays (laterCall, data.jsx).
 // Only the server's pushes count: a holder applies its own local patches (an
 // outbox court or time change) and another tab's overlays with applyPatch,
 // never through the ledger. The counts are cleared on resync_required and
@@ -524,7 +525,7 @@ function createPushLedger() {
             const h = heldById.get(row.id);
             if (!h || !((pushedAt.get(keyOf(compId, row.id)) || 0) > sent)) return row;
             const older = !(Number(row.scoreVersion) > 0) || olderByScoreVersion(row, h) === true;
-            return older ? h : row;
+            return older ? laterCall(h, row) : laterCall(row, h);
         });
     };
     return {

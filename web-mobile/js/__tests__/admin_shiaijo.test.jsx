@@ -157,11 +157,29 @@ describe('ShiaijoQueueRow; completed result placement', () => {
     // Each side's points sit in its own cell under its name (the rendered
     // marks are pinned by admin_shiaijo_scores_by_side.render.test.jsx).
     expect(byClass(result[0], 'shiaijo-qrow__pts').length).toBe(2);
-    // The top-right state slot stays EMPTY on a completed row, and in
-    // particular the score is NOT there: it belongs to the result line above.
-    const state = byClass(tree, 'shiaijo-qrow__state');
-    expect(state.length).toBe(1);
-    expect(text(state[0]).trim()).toBe('');
+    // The top line carries no score: it belongs to the result line above.
+    const top = byClass(tree, 'shiaijo-qrow__top');
+    expect(top.length).toBe(1);
+    expect(byClass(top[0], 'shiaijo-qrow__pts').length).toBe(0);
+  });
+
+  // An empty element on the top line is still a flex item: its gap pushed the
+  // held Called mark of an uncalled row onto a line of its own (a blank line on
+  // a 1024 px tablet). So only a waiting row draws anything after the time.
+  it('draws Waiting on a waiting row, and nothing in its place on any other', () => {
+    const row = (pending) => {
+      runtime.mount(ShiaijoQueueRow, {
+        m: { id: 'm3', compId: 'c1', status: 'scheduled', teamSize: 0,
+             sideA: { name: 'A' }, sideB: { name: 'B' } },
+        scheduled: [], courts: ['A'], pending,
+      });
+      const [top] = byClass(runtime.currentTree(), 'shiaijo-qrow__top');
+      return [top.props.children].flat().filter((c) => c && c.props && c.type === 'span');
+    };
+    const waiting = row(true);
+    expect(waiting.map((c) => c.props.className)).toEqual(['shiaijo-qrow__time', 'shiaijo-qrow__waiting']);
+    expect(text(waiting[1])).toBe('Waiting');
+    expect(row(false).map((c) => c.props.className)).toEqual(['shiaijo-qrow__time']);
   });
 
   it('shows no result line for a scheduled match (centre stays vs)', () => {

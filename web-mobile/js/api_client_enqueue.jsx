@@ -20,7 +20,7 @@ import {
     _revKey, _isAllowedTerminalRequest, _persistQueue, _writeQueue, _queueSet,
     _markSettled, _wasSettledHere, _dequeue, _openDequeueBatch, _closeDequeueBatch, _parseStoredQueue,
     _enqueuedAfter, QUEUE_ENTRY_SEP, _baseOf, _newEntryKey, _entryStamp, _entriesFor, _openSettlement,
-    _pendingAnswer, _sharedAnswerFor, _claimRefusal, _afterKeys, _addAfter, _dropAfter, _lineupKey, _kachinukiComps,
+    _pendingAnswer, _sharedAnswerFor, _claimSharedAnswer, _afterKeys, _addAfter, _dropAfter, _lineupKey, _kachinukiComps,
 } from './api_client_queue.jsx';
 import {
     _eventSession, BASIS_OWN_MAX, _tapSeq, _tapEntriesFor, _publishPendingTaps, _noteOwnTapSeq,
@@ -231,6 +231,15 @@ export function _migratedLegacyLineup(key, descriptor) {
     // Deterministic, so two tabs moving the same entry make one entry.
     const id = String(key).split(QUEUE_ENTRY_SEP).join('.');
     return `${_revKey(descriptor.compID, p.matchId)}${QUEUE_ENTRY_SEP}legacy.${id}`;
+}
+
+// _stampStoredWithdrawal: the load-time migration of a court call withdrawal a
+// released build (v2.4.0 to v2.8.1) stored with no `modifiedAt`, which the
+// server now requires: it takes the entry's own stamp, when it was made.
+// Applied wherever a stored entry is taken up.
+export function _stampStoredWithdrawal(d) {
+    if (d.kind !== 'announce-remove' || (d.payload && d.payload.modifiedAt)) return;
+    d.payload = { ...d.payload, modifiedAt: _entryStamp(d) };
 }
 
 // _sameLineup: two lineup entries save the same lineup (a probe names only
@@ -588,7 +597,7 @@ export function _onStoredQueueChanged(oldRaw, newRaw) {
             // The tab that sent it left its answer: the caller here reads it as
             // it would have had it from its own request (_sharedAnswerFor).
             const answer = after === null ? undefined : _sharedAnswerFor(k, d);
-            if (answer && answer.error) _claimRefusal(k, answer.error);
+            _claimSharedAnswer(k, d, answer);
             if (_dequeue(k, d, answer)) changed = dropped = true;
         }
     } finally {
@@ -611,6 +620,7 @@ export function _onStoredQueueChanged(oldRaw, newRaw) {
         if (!held && _wasSettledHere(k, d)) continue;
         if (_storedEntryProblem(d)) continue;
         if (d.payload && d.payload.forceDownstreamReopen) d.payload = _withoutDownstreamConfirmation(d.payload);
+        _stampStoredWithdrawal(d);
         // An older build's match lineup goes onto its match's base (R9).
         const moved = _migratedLegacyLineup(k, d);
         if (moved) {

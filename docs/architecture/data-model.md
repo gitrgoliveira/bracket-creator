@@ -537,6 +537,7 @@ classDiagram
         +map EventSeqs
         +map TurnedAway
         +ReplacedResult ReplacedResult
+        +CourtCall Call
     }
 
     class CompetitorSide {
@@ -640,6 +641,7 @@ classDiagram
         +map EventSeqs
         +map TurnedAway
         +ReplacedResult ReplacedResult
+        +CourtCall Call
     }
 
     class SubMatchResult
@@ -670,11 +672,12 @@ These fields need explaining:
   id and stamp, and no name, so the device that recorded it recognises its own write on the
   next copy of the match it receives and tells its operator once.
 * `Recorded` is set on a kachinuki bout when the operator closes it with Record bout.
+* `Call` is the match's call to its shiai-jo. Refer to [The call to court](#the-call-to-court).
 
 `MarkIDs`, `ScoreVersion`, `EventSeqs`, `TurnedAway` and `ReplacedResult` are derived by
 replaying the match's score event log, and are stored beside the match so that a reader need
-not replay it. A score write's body can set none of them: the server drops them as it reads
-the body.
+not replay it. A score write's body can set none of them, nor `Call`: the server drops them
+as it reads the body.
 
 **`CompetitorSide` is a value object that the storage flattens.** The name is this page's
 own, chosen for clarity: no such type exists in the code, and nor does `Outcome`, which
@@ -797,6 +800,53 @@ ippon arrays. Every match record holds its score the same way.
 A bracket match may carry a stored "overridden" flag, which marks a winner set by hand
 without a scoreline. It is read-only: nothing writes it. It is read so that such a bracket
 loads, and so that a later correction cannot silently repaint a winner that had no scoreline.
+
+### The call to court
+
+An organiser calls the two competitors of a waiting match to its shiai-jo. The match records
+this in `Call`, so every screen can show it and it survives a restart. `Call` holds:
+
+* `on`: whether the call stands.
+* `at`: when the match was last called, undone or ended, in unix milliseconds. It only grows.
+* `court`: the shiai-jo the match was called to, spelled as the match stores it.
+* `sideAId` and `sideBId`: the two competitors it was called for.
+* `announcementId`: the announcement made with the call, so that any court console can take it
+  down. It is absent after an undo.
+
+It holds no name, so hiding competitors' names has nothing to hide in it. A match counts as
+called only while `on` is true, the match is `scheduled`, and its shiai-jo and both side ids
+still equal those in `Call`.
+
+The server ends a call as soon as a write makes that untrue: a start, a decision, a result, a
+draw swap or a competitor moving up into the match. The save of the pool results and the save
+of the bracket both apply this one rule, so no write has to remember to end a call. Three
+writes end it even where the match may look the same before and after:
+
+* a send back to the queue;
+* a move to another shiai-jo;
+* a competitor replaced under another name. A correction of the dojo or display name alone
+  keeps the call.
+
+An ended call is kept with `on` false rather than removed, so a call made before the end and
+arriving after it is recognised and refused. The server ends it at its own time, or one
+millisecond after the stored `at` when a device with a fast clock made the call. A send back,
+a move and a replaced name leave such an ended call even on a match never called, since a call
+may still be on its way. Rebuilding the knockout carries each match's mark over ended.
+
+A call or an undo is ordered by when it was made, and one older than the stored `Call` or than
+the match's result changes nothing. It is not part of the result: it writes no match history,
+score event or result stamp, and it never starts a draw-ready competition. `Call` keeps only
+the latest state. The only history of calls is the server's log: one line for each call or undo
+that was applied, naming the match and the shiai-jo, never a competitor.
+
+In `pool-matches.csv` the value is JSON in the last column, `Call`, and in `bracket.json` it is
+the `call` field. A file without that column or field reads as not called, so it needs no
+migration. A cell that will not parse also reads as not called.
+
+A call is not part of what a backup fingerprint compares, so calling a match makes no new
+scheduled copy. Restoring a backup brings back no standing call: the restore ends each one as
+it writes the files. Undoing a restore brings back the calls that stood before it, dated anew so
+open pages show them, and ends calls made since.
 
 ## 4. On disk layout
 
@@ -971,7 +1021,9 @@ whichever reaches the server first:
   `checked_in` and `not_checked_in@<ms>` as no marker, so a check-in sent again that changes
   nothing, or one applied and taken back, leaves the fingerprint where it was.
 
-Court calls (announcements) are held in memory only and are never written to the data folder.
+An announcement, the banner the public viewer shows, is held in memory only and is never
+written to the data folder. The call to court on a match is stored with the match: refer to
+[The call to court](#the-call-to-court).
 
 A competitor list must exist before a seed can be set: a seed ranks a participant, so a rank
 with nobody to attach it to is refused, not stored. Clearing a seeding is exempt, since that
@@ -1013,6 +1065,7 @@ The `.restore/` folder under the data root holds temporary staging directories a
 - **Staging (`.restore/<token>/`)**: each restore operation generates a unique random token and stages files under `.restore/<token>/new/`. If a tournament restore is performed, `new/tournament.md` is staged with the preserved or updated admin password. Any files about to be replaced are moved to `.restore/<token>/old/`. All staged files and directories are synced to disk before renaming begins.
 - **Restore journal (`.restore/<token>/journal.json`)**: format version 1. The journal lists every rename step in order. Each step specifies a kind (`out` to move an existing path into `old/`, or `in` to move a staged path from `new/` into the live location) and the relative live path (`competitions/<id>`, `tournament.md`, `qr-address.json`, `branding`, `sponsors`). The journal file is written atomically and its directory is synced to disk before any live path is moved.
 - **Pending number prefixes (`.restore/prefixes-pending.json`)**: a restored competition's number prefix can collide with one already in use by a competition left in place, or by another competition in the same restore. The ID of each such competition is written to `prefixes-pending.json` before the journal is written. Once the store releases its locks, the server (or the `mobile-app restore` command, straight after the swap) reassigns non-colliding prefixes and removes this file.
+- **Standing calls**: a restore ends every standing call to court as it stages the files. An undo of a restore brings back the calls that stood before it and ends calls made since. Refer to [The call to court](#the-call-to-court).
 - **Pending requeues (`.restore/requeue-pending.json`)**: a restore brings no match back running. The ids of the matches the archive holds as running, keyed by the competition id as restored, are written here before the journal. Once the store releases its locks, the server (or the `mobile-app restore` command) sends each one back to the queue with its score, as the operator's send back does, writing the match's history line, and removes the file.
 - **Crash recovery**: when the store initializes (`Store.init`), it inspects `.restore/`. If a staging directory contains a complete journal, the store rolls forward all steps in order, skips steps already done, syncs the directories, and removes the journal and token folder. A staging folder left without a journal (meaning the process died before the live rename phase) is deleted. If `prefixes-pending.json` or `requeue-pending.json` remains after a crash, the server reassigns the prefixes and requeues the matches at startup.
 
@@ -1497,8 +1550,8 @@ truth, and an unrecognized line is never skipped or guessed at.
 The merge needs the time of each stored change to compare against, so it only works where
 those times are saved. They are saved for every match, in both files. The results file holds
 `GroupStamps` at column index 29, followed by `MarkIDs` at index 30, `ScoreVersion` at index 31,
-`EventSeqs` at index 32, `TurnedAway` at index 33 and `ReplacedResult` at index 34. The
-bracket file holds them too. Saving
+`EventSeqs` at index 32, `TurnedAway` at index 33, `ReplacedResult` at index 34 and `Call`
+at index 35. The bracket file holds them too. Saving
 them in both is what makes the rule the same wherever a match happens to be
 in the competition. A match saved before the per group times existed has only
 one time for the whole result, and every group reads as changed then, so it is compared exactly
@@ -1667,9 +1720,9 @@ Appending columns and leaving some fields unwritten are the two consequences tha
   version stays readable because the reader leaves each missing trailing column at its
   documented default. The default is empty for most columns and `-1` for the round number,
   which means unknown. `MarkIDs` at column index 30, `ScoreVersion` at index 31, `EventSeqs`
-  at index 32, `TurnedAway` at index 33 and `ReplacedResult` at index 34 default to empty, 0,
-  empty, empty and empty. A file written before `ReplacedResult` existed reads it empty, which
-  is what it was, so it needs no migration.
+  at index 32, `TurnedAway` at index 33, `ReplacedResult` at index 34 and `Call` at index 35
+  default to empty, 0, empty, empty, empty and empty. A file written before `ReplacedResult`
+  or `Call` existed reads it empty, which is what it was, so it needs no migration.
 * Some fields are useful only in flight and are not written at all. Transient client revision
   markers used to discard out of order writes within a single session are one example. Others
   are a write's own id, what its writer had in view, the groups it names and the endpoint it

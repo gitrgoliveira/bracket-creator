@@ -2,6 +2,7 @@ package state
 
 import (
 	"io/fs"
+	"os"
 	"reflect"
 	"testing"
 	"time"
@@ -234,6 +235,37 @@ func TestUnstampCheckInMarkers_FollowsTheReadersGuard(t *testing.T) {
 		{"Tanaka", "checked_in@123"},
 		{"Tanaka", "Kyoto", "checked_in"},
 	}, records)
+}
+
+// A call, an undo and a call's end change nothing an organiser would want a new
+// scheduled copy for (mp-pk7t), so none of them moves the fingerprint.
+func TestFingerprint_ACallToCourtIsLeftOut(t *testing.T) {
+	calls := map[string]*CourtCall{
+		"called": standingCall(),
+		"undone": {At: courtCallNow, Court: "A", SideAID: "p1", SideBID: "p2"},
+	}
+	for _, d := range courtCallDoors() {
+		t.Run(d.name, func(t *testing.T) {
+			s := newCourtCallStore(t)
+			written := func(call *CourtCall) []byte {
+				m := calledMatch()
+				m.Call = call
+				saveCourtCall(t, s, d, m)
+				raw, err := os.ReadFile(s.compPath("c", d.file))
+				require.NoError(t, err)
+				return raw
+			}
+			fp := func(raw []byte) string {
+				return Fingerprint(map[string][]byte{"competitions/c/" + d.file: raw})
+			}
+			never := written(nil)
+			for name, call := range calls {
+				raw := written(call)
+				require.NotEqual(t, never, raw, name+": the case must move the bytes")
+				assert.Equal(t, fp(never), fp(raw), name)
+			}
+		})
+	}
 }
 
 func TestFingerprint_ZeroNamedFieldsReachesNestedValues(t *testing.T) {

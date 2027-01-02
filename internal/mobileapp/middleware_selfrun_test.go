@@ -272,6 +272,9 @@ func TestSelfRun_SelfRunMode_CompetitionConfigRoutes_RequireMainPassword(t *test
 		// bc-mrgc: a match's write history, held values included, is the
 		// score editors' organiser view; the public page never reads it.
 		{http.MethodGet, "/api/competitions/some-id/matches/some-match/history"},
+		// Calling a match to court is the console's: the hall screens and
+		// every phone show it.
+		{http.MethodPut, "/api/competitions/some-id/matches/some-match/called"},
 		// A team league's tie-breaker decisions (run supplementary bouts, or
 		// remove them) are the organiser's, as a pool rank override is.
 		{http.MethodPost, "/api/competitions/some-id/league-tiebreak"},
@@ -307,6 +310,8 @@ func TestSelfRun_SelfRunMode_CompetitionConfigRoutes_RequireMainPassword(t *test
 		"POST /api/competitions/:id/draw/swap must be organiser-only in self-run")
 	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodGet, "/api/competitions/:id/draw/swap-candidates"),
 		"GET /api/competitions/:id/draw/swap-candidates must be organiser-only in self-run")
+	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodPut, "/api/competitions/:id/matches/:mid/called"),
+		"PUT /api/competitions/:id/matches/:mid/called must be organiser-only in self-run")
 	for _, fullPath := range []string{"/api/competitions/:id/draw/swap-suggestions", "/api/competitions/:id/dojo-separation"} {
 		assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodGet, fullPath), "GET %s must be organiser-only in self-run", fullPath)
 	}

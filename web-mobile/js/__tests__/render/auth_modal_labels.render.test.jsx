@@ -10,6 +10,7 @@ import React from 'react';
 import { act, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp } from '../helpers/mount_app.js';
+import { OPEN_LAYER } from '../../admin_shiaijo_keys.jsx';
 
 
 // The public home reads the live window (fetchViewerWindow), not the whole
@@ -57,6 +58,31 @@ describe('the sign-in dialog', () => {
   it('marks the password, which a sign-in refuses blank, as required', () => {
     expect(document.querySelector('label[for="admin-password"]').className).toContain('field__label--required');
     expect(screen.getByLabelText('Password').getAttribute('aria-required')).toBe('true');
+  });
+
+  // The reauth dialog opens over the court console, whose keys stay live
+  // behind anything OPEN_LAYER does not match.
+  it('counts as a layer over the court console, so its keys are off', () => {
+    const dialog = screen.getByRole('dialog', { name: 'Admin sign in' });
+    expect(dialog.matches(OPEN_LAYER)).toBe(true);
+    expect(dialog.contains(screen.getByLabelText('Password'))).toBe(true);
+  });
+
+  // A screen reader hears the red sentence as it appears, and hears it again
+  // from the password box, which keeps the focus.
+  it('announces an error and ties it to the password box until it is typed in', async () => {
+    const input = screen.getByLabelText('Password');
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBeNull();
+    await act(async () => { fireEvent.submit(input.closest('form')); });
+    const error = screen.getByRole('alert');
+    expect(error.textContent).toBe('Enter a password.');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe(error.id);
+    await act(async () => { fireEvent.change(input, { target: { value: 'p' } }); });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBeNull();
   });
 
   // bc-ofln: on a network that hangs (no answer, no refusal) the check used

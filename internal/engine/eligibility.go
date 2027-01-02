@@ -146,6 +146,40 @@ func BarredSides(statuses map[string]domain.CompetitorStatus, matchID, sideAID, 
 	return barred(sideAID), barred(sideBID)
 }
 
+// BarredCompetitorSentence is the one place the barred-competitor operator
+// sentences are spelled, for each decision that can bar someone
+// (kiken/kiken-voluntary, kiken-injury, fusenpai). A refused start or result
+// (mobileapp's reasonHumanForBarredCompetitor) and a refused call to court
+// (notCallable) both say it. label names the BARRING match, never the one
+// refused: the sentence says WHERE the competitor was barred, and the remedy
+// (record the fusensho for opponent) is what to do about the refused one.
+// opponent == "" (the refused match's other side could not be resolved) drops
+// the remedy clause rather than naming nobody.
+func BarredCompetitorSentence(name, label, decision, opponent string) string {
+	switch decision {
+	case string(domain.DecisionKikenInjury):
+		if opponent == "" {
+			return fmt.Sprintf("%s withdrew injured in %s. Reinstate %s if they can fight again.", name, label, name)
+		}
+		return fmt.Sprintf("%s withdrew injured in %s. Reinstate %s if they can fight again, or record the fusensho for %s.", name, label, name, opponent)
+	case string(domain.DecisionFusenpai):
+		if opponent == "" {
+			return fmt.Sprintf("%s did not appear for %s and cannot fight again.", name, label)
+		}
+		return fmt.Sprintf("%s did not appear for %s and cannot fight again. Record the fusensho for %s.", name, label, opponent)
+	default:
+		// kiken, kiken-voluntary, and any other/legacy barring decision this
+		// app never itself writes (fusensho/daihyosen do not bar anyone, so
+		// BarredSides never surfaces one in practice): the withdrawal
+		// sentence is the safe default, since every reachable barring
+		// decision besides the two cases above IS a kiken variant.
+		if opponent == "" {
+			return fmt.Sprintf("%s withdrew in %s and cannot fight again.", name, label)
+		}
+		return fmt.Sprintf("%s withdrew in %s and cannot fight again. Record the fusensho for %s.", name, label, opponent)
+	}
+}
+
 // eligibilityErrorForSides extracts (sideAID, sideBID) from ids -- always
 // exactly [sideAID, sideBID] from every caller's own participant-id
 // resolver, handled defensively rather than assumed to be length 2 -- and

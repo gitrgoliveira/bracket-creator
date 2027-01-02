@@ -176,7 +176,8 @@ info:
     is sent but wrong is answered 401 (`invalid admin password`), as on a gated
     route: only an empty one is a participant. `POST .../matches/bulk-score` and
     `PUT .../matches/{mid}/quick-score` stay gated: they write results without these
-    checks.
+    checks. Calling a match to its shiaijo (`PUT .../matches/{mid}/called`) stays
+    gated too: it is the organiser's.
 
     **Request body size limits.** Every `/api/` route that reads a body (any POST,
     PUT or PATCH, and a DELETE that carries one) enforces a request-size cap and
@@ -438,7 +439,9 @@ paths:
         carries the match's `markIds`, `scoreVersion` and `eventSeqs` (see MatchResult).
 
         Event types (canonical set defined in `internal/mobileapp/hub.go`):
-        - `match_updated`: a match's score/court/scheduledAt changed.
+        - `match_updated`: a match's score/court/scheduledAt changed, or it
+          was called to its shiaijo or the call undone
+          (PUT .../matches/{mid}/called).
           `data: { competitionId, matchId, ... }`. A scoring tap
           (POST .../score-events) pushes the match its replay gives; the pushes
           for one running match are coalesced to at most four a second, the
@@ -2915,7 +2918,8 @@ paths:
         and made after it replaces it (new id, its own time) rather than adding a
         second entry.
         The replaced id stays valid for `DELETE /api/announcements/{id}` while the
-        announcement that replaced it is active: it takes that announcement down.
+        announcement that replaced it is active: it takes that announcement down,
+        unless that announcement was made after the withdrawal.
 
         The sending device makes the call's `id` and stamps when it was made
         (`modifiedAt`), so a call sent again, or sent late from the outbox after
@@ -3029,17 +3033,24 @@ paths:
       description: |
         Takes one announcement down and pushes the remaining list to viewers
         over SSE. An id that an identical announcement replaced stays valid
-        while the replacing announcement is active, and takes that one down.
+        while the replacing announcement is active, and takes that one down,
+        unless the replacing announcement was made after the withdrawal's
+        `modifiedAt`: a withdrawal held offline never takes down a later call.
         The withdrawn call and its aliases are remembered until the time they
         would have expired, so a late copy of the send does not bring the call
         back while the server keeps running (a restart forgets withdrawn ids
-        along with the calls). The id is the key: a body (the outbox sends
-        `writeId`, `session` and `basis`) is not read. A 404 means the call is
-        already gone, which a caller withdrawing it treats as done. An id that
-        is a lowercase UUID v4 the server has not seen is answered 404 too, and
-        is remembered for 30 minutes: a send of that call still on its way, from
-        another tab of the device that had it out, is then answered as recorded
-        and never shown.
+        along with the calls). A 404 means there is nothing left to take down,
+        which a caller withdrawing it treats as done. An id that is a lowercase
+        UUID v4 the server has not seen is answered 404 too, and is remembered
+        for 30 minutes: a send of that call still on its way, from another tab
+        of the device that had it out, is then answered as recorded and never
+        shown.
+
+        The body is `{modifiedAt}` (unix milliseconds), required: without it the
+        request is 400. A stamp more than a few seconds ahead of the server clock
+        is answered 200 `RefusedWrite` with `reason` `clock_skew`, and nothing is
+        withdrawn. The outbox adds `writeId`, `session` and `basis`; they are
+        ignored.
       security:
         - TournamentPassword: []
       parameters:
@@ -3048,15 +3059,38 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [modifiedAt]
+              properties:
+                modifiedAt:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: When the withdrawal was made, in unix milliseconds.
       responses:
         '200':
-          description: Announcement withdrawn; returns the announcements left showing.
+          description: >
+            Announcement withdrawn; returns the announcements left showing, or
+            `RefusedWrite` with `reason` `clock_skew`.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Announcement'
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/Announcement'
+                  - $ref: '#/components/schemas/RefusedWrite'
+        '400':
+          description: Missing or invalid `modifiedAt`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: Missing or invalid X-Tournament-Password.
           content:
@@ -3065,8 +3099,9 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: >
-            The call is already gone or was never seen; a caller withdrawing
-            it treats this as done.
+            The call is already gone, was never seen, or was replaced by a call
+            made after the withdrawal; a caller withdrawing it treats this as
+            done.
           content:
             application/json:
               schema:
@@ -7559,6 +7594,116 @@ paths:
                     description: Repeats the machine code (same value as code).
                     example: match_status_changed
 
+  /api/competitions/{id}/matches/{mid}/called:
+    put:
+      tags: [matches]
+      summary: Call a match to its shiaijo, or undo the call
+      description: >
+        Marks a waiting match as called to its shiaijo (`called: true`), or
+        takes the mark back (`called: false`). The mark is stored with the match
+        (`call`, see CourtCall), so it outlives a restart and every read of the
+        match carries it. It is not the announcement banner
+        (`POST /api/tournament/announce`), which is held in memory only and which
+        this route neither sends nor withdraws; the mark only names it
+        (`announcementId`).
+
+        Organiser only, in a self-run tournament too.
+
+        The request is ordered by `modifiedAt`, when the tap was made. One made
+        before the last call, undo or end of a call, or before the match's
+        recorded result, changes nothing (`superseded`); a call and an undo made
+        in the same millisecond end as undone whichever arrives first. The
+        shiaijo (compared ignoring letter case) and both side ids must be the
+        match's, or nothing changes (`superseded`). A call (not an undo) of a
+        match that is running or finished, has no shiaijo, has an undecided
+        side, or has a competitor barred by a withdrawal or no-show recorded on
+        another match changes nothing (`not_callable`). An undo is never refused
+        for the state of the match. The same request sent again (same stamp and same `called`)
+        is answered `applied: true` and writes and announces nothing.
+
+        An applied request that changes something is announced as a
+        `match_updated` event, and writes one line to the server's log naming the
+        match, the shiaijo and whether it was a call or an undo, never a
+        competitor. It records no result: it writes no match history, score event
+        or result stamp, and never starts a draw-ready competition.
+
+        A call that no longer fits the match is answered 200 with `applied:
+        false`, never an error status, since sending it again would not help.
+      security:
+        - TournamentPassword: []
+      parameters:
+        - $ref: '#/components/parameters/CompetitionId'
+        - $ref: '#/components/parameters/MatchId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [called, court, sideAId, sideBId, modifiedAt]
+              properties:
+                called:
+                  type: boolean
+                  description: True to call the match, false to undo the call.
+                court:
+                  type: string
+                  maxLength: 32
+                  example: A
+                  description: The shiaijo the console that asks sees the match on.
+                sideAId:
+                  type: string
+                  maxLength: 64
+                  description: The participant (or team) id of side A as the console sees it.
+                sideBId:
+                  type: string
+                  maxLength: 64
+                  description: The participant (or team) id of side B as the console sees it.
+                announcementId:
+                  type: string
+                  format: uuid
+                  description: >
+                    With a call, the `id` of the announcement made with it
+                    (`POST /api/tournament/announce`), a lowercase UUID v4. It is
+                    kept on the mark so any console can withdraw the
+                    announcement. Must be omitted or empty on an undo (`called:
+                    false`), or the request is refused with 400.
+                modifiedAt:
+                  type: integer
+                  format: int64
+                  description: >
+                    When the tap was made, in unix milliseconds of server time
+                    (`GET /api/time`). Required.
+      responses:
+        '200':
+          description: >
+            The request was judged: `CourtCallAnswer`, carrying the match as
+            stored (whether or not anything changed), or `RefusedWrite` with
+            `reason: clock_skew` when `modifiedAt` is implausibly far in the
+            future, and nothing is stored.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/CourtCallAnswer'
+                  - $ref: '#/components/schemas/RefusedWrite'
+        '400':
+          description: >
+            `{error}` naming the fault: an invalid competition id, a match id
+            longer than 128 characters, a body that is not valid JSON for this
+            schema, no `called`, no `court`, `sideAId` or `sideBId` (each may be
+            an empty string), a `court` longer than 32 characters or a side id
+            longer than 64, an `announcementId` on an undo (`called: false`) or
+            one that is not a lowercase UUID v4, or a missing or non-positive
+            `modifiedAt`.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: >
+            The competition or the match does not exist. Never a 500: the app's
+            offline queue retries a 5xx forever.
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/competitions/{id}/matches/{mid}/history:
     get:
       tags: [matches]
@@ -11285,10 +11430,11 @@ components:
         paths each carry a client-supplied modifiedAt, so the guard compares
         rather than bypassing and any of them can produce either condition.
         Outside the match writes, PUT and DELETE /participants/{pid}/checkin,
-        POST /participants/checkin-bulk, POST /api/tournament/announce and
-        DELETE /api/announcements can produce `clock_skew`. A superseded
+        POST /participants/checkin-bulk, POST /api/tournament/announce,
+        DELETE /api/announcements, DELETE /api/announcements/{id} and
+        PUT .../matches/{mid}/called can produce `clock_skew`. A superseded
         check-in is answered as `CheckInNotApplied`, or in the bulk result's
-        `superseded` list.
+        `superseded` list; a superseded call to court as `CourtCallAnswer`.
         The remaining match-write endpoint, /quick-score, builds its result
         server-side without a client stamp; the server stamps it with its own
         time, never older than the stored result, so it always applies; it
@@ -14076,6 +14222,8 @@ components:
             write carries is ignored.
         replacedResult:
           $ref: '#/components/schemas/ReplacedResult'
+        call:
+          $ref: '#/components/schemas/CourtCall'
         groupStamps:
           type: object
           readOnly: true
@@ -14660,6 +14808,8 @@ components:
           description: See MatchResult.turnedAway.
         replacedResult:
           $ref: '#/components/schemas/ReplacedResult'
+        call:
+          $ref: '#/components/schemas/CourtCall'
         placeholderA:
           type: string
           readOnly: true
@@ -14703,6 +14853,81 @@ components:
           type: integer
           format: int64
           description: The stamp (server-relative unix ms) the replaced result was made at.
+
+    CourtCall:
+      type: object
+      readOnly: true
+      description: >
+        The match's call to its shiaijo (PUT .../matches/{mid}/called), or what
+        is left of one that has ended. A match counts as called only while `on`
+        is true, its status is `scheduled`, and `court`, `sideAId` and
+        `sideBId` equal the match's own; `on` alone is not enough for a reader.
+        The server ends the call (`on: false`) when a write leaves the match
+        no longer waiting for those two competitors on that shiaijo (a start,
+        a decision, a finish, a draw swap, a competitor moving up into a
+        side), and always on a send back to the queue, a move to another
+        shiaijo and a competitor replaced under another name. Those three leave
+        an ended call even on a match never called, with `court` and the side
+        ids empty. Rebuilding the knockout, and restoring a backup that brings
+        the competition back, also end a standing call, even where the match
+        looks the same. Carries no competitor name. Server-owned: a score
+        write's body cannot set it. Absent on a match never called and never
+        touched by those three.
+      properties:
+        on:
+          type: boolean
+          description: Whether the call was standing when last written.
+        at:
+          type: integer
+          format: int64
+          description: >
+            When the match was last called, undone or ended, in unix
+            milliseconds of server time. It only grows.
+        court:
+          type: string
+          description: The shiaijo it was called to, spelled as the match stores it.
+        sideAId:
+          type: string
+          description: The participant (or team) id of side A that was called.
+        sideBId:
+          type: string
+          description: The participant (or team) id of side B that was called.
+        announcementId:
+          type: string
+          format: uuid
+          description: >
+            The announcement made with the call, when one was. A court console
+            that showed the match as called takes it down once the call is
+            undone or ends, for example when the match starts, moves to another
+            shiaijo or leaves the court.
+
+    CourtCallAnswer:
+      type: object
+      additionalProperties: false
+      required: [applied, match]
+      description: >
+        What PUT .../matches/{mid}/called came to. With `applied: false`,
+        `reason` and `message` say why and nothing was changed.
+      properties:
+        applied:
+          type: boolean
+          description: >
+            True when the match now stands as the request asked, including the
+            same request sent again.
+        reason:
+          type: string
+          enum: [superseded, not_callable]
+          description: >
+            `superseded`: the request was made for the match as it no longer is
+            (older than its last call, undo, end of a call or result, or naming
+            another shiaijo or another competitor). `not_callable`: the match
+            is running or finished, has no shiaijo, has an undecided side or a
+            barred competitor.
+        message:
+          type: string
+          description: A whole sentence for the operator, saying what happened and what to do.
+        match:
+          $ref: '#/components/schemas/MatchResult'
 
     CourtControlStamp:
       type: object

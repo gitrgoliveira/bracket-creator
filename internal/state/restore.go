@@ -1,6 +1,7 @@
 package state
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -773,6 +774,9 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 			return w2.plan, &RestoreError{Code: RestoreCodePendingWriteUnsettled, CompetitionIDs: []string{id}, Err: err}
 		}
 	}
+	if err := s.redateStagedCallsLocked(tokenDir, w2); err != nil {
+		return w2.plan, err
+	}
 
 	// A folder with no config.md cannot be copied (the safety copy holds only
 	// competitions), so replacing or removing it would lose it silently.
@@ -1014,6 +1018,44 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 	for _, d := range all {
 		if err := syncDir(s.root, d); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// redateStagedCallsLocked redates the calls to court in the staged competitions
+// (redateCallsInBackup). It runs under the restore locks with the pending WALs
+// settled, so the live marks it reads are the ones open pages hold.
+func (s *Store) redateStagedCallsLocked(tokenDir string, w *restoreWork) error {
+	now := s.now()
+	for _, t := range w.targets {
+		for _, rel := range []string{"pool-matches.csv", "bracket.json"} {
+			path := filepath.Join(tokenDir, restoreNewDir, "competitions", t.dstID, rel)
+			staged, err := s.readOptional(path)
+			if err != nil {
+				return err
+			}
+			if staged == nil {
+				continue
+			}
+			var live map[string]*CourtCall
+			if t.action == RestoreReplace {
+				raw, err := s.readOptional(s.compPath(t.dstID, rel))
+				if err != nil {
+					return err
+				}
+				live = callMarks(rel, raw)
+			}
+			data, err := redateCallsInBackup(rel, staged, live, w.plan.Undo, now)
+			if err != nil {
+				return &RestoreError{Code: RestoreCodeFileUnreadable, Path: "competitions/" + t.srcID + "/" + rel, CompetitionIDs: []string{t.srcID}, Err: err}
+			}
+			if bytes.Equal(data, staged) {
+				continue
+			}
+			if err := s.root.writeSynced(path, data, 0o600); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

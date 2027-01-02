@@ -272,6 +272,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | Score input | `.sb-match`, `.sb-side`, `.ipt-btn` | Operator ippon entry widget |
 | Running strip chip | `.running-strip__chip` | One chip per running match in the running banner |
 | Tournament-card add | `.tcard--add` | Dashed action tile at the end of the competition list (Add competition, Import, Backup, Posters, Open another tournament) |
+| Called mark | `.called-mark` + variants | A match called to its shiaijo and not yet started. The TV board's lists box it instead (`.tvd-called`) |
 | Schedule rows | `.tw-match` (admin and public schedule, home board), `.vsched-item` (viewer match list) | Schedule list items |
 | Podium | `.podium-step--{1,2,3}` | Final-standings podium |
 | "My Match" hero | `.my-match` | Competition-overview hero card |
@@ -414,6 +415,16 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 [styles.css](web-mobile/css/styles.css). The dashed-border action tile at the end of the competition-list grid (Add competition, Import competitions, Backup and restore, Posters, Open another tournament). Use this pattern when adding an action tile inline with a list of cards.
 
+### Called mark: `.called-mark`
+
+The megaphone of **Call to court** and the word **Called**: a match called to its shiaijo that has not started. Draw it with `<CalledMark variant={...}/>` from [called_mark.jsx](web-mobile/js/called_mark.jsx), and ask that module whether to: `isMatchCalled(m)` on the court console, `isCalledInHall(m)` on the hall screens and phones, which leave out a match with a barred competitor.
+
+- **Colour**: `--warn-soft` fill, `--warn` border, `--warn-ink` text (8.75:1). Amber because it is something to do next; never navy, which means running. It does not pulse.
+- **Sizes**: none for the console and the phones (the phone rows shrink it from their own class), `tv` for the TV board's top line, `lobby` for the lobby screen.
+- **Placement**: never between the two sides, and never where it makes a row taller, with two exceptions. The public Schedule row gives it a line of its own. On the court console, a queue row or Next card whose top line does not fit beside the held room (below) wraps onto a second line, blank until the call. That row is taller before the call too, so calling still moves nothing. The watchlist hero takes an amber band, "Called to court" (`.wl-hero__called`), where a match on court has the navy one.
+- **On the TV board's lists** (its rows, the Next line and Up next) there is no mark: a called match is boxed, a `--yellow-100` fill with a `--warn` edge (`.tvd-called`). The mark stays in the top line of a board a team match fills.
+- **On the console**, **Undo call** (`.called-undo`) stands beside it in `.called-state`, away from the Call button. Where a match can be called, both hold their room before the call (`.holds-space`), so calling moves no button.
+
 ### Schedule rows: `.tw-match` (schedule and home board), `.vsched-item` (viewer match list)
 
 [styles.css](web-mobile/css/styles.css). `.tw-match` is the row of the admin schedule (`admin_schedule_page.jsx`), the public schedule (`viewer_schedule.jsx`) and the home board's slot (`viewer_home.jsx`, with `.court-slot`). Grid: `minmax(65px, 110px) (time and phase) | 1fr (matchup) | auto (court button, admin only)`. `--by-side` drops the third column on the public schedule and puts each side's score in its own cell. The home board's slot (`.court-slot`) has its own two-column grid, `84px | minmax(0, 1fr)`, with no third column, and the public schedule row sets `border: none`, so on that row `--running` and `--highlight` show only the ring. `--running` and `--highlight` draw the **navy `--accent` border with a 2px `--accent-soft` ring** (running state, not red); `--done` sits on the `--surface-2` grey fill instead of fading. `.sched-row` is unused CSS: no screen renders it, so do not build on it.
@@ -424,7 +435,7 @@ A league's awards use a three-column layout with `order:` reordering so 1st sits
 
 ### "My Match" hero: `.my-match`
 
-Player-viewer-only. Solid `--accent` background, `--accent-fg` text.
+Player-viewer-only. Solid `--accent` background, `--accent-fg` text. On a called match the Called mark stands beside the "Your next match" label in `.my-match__head`, outside the label, whose fade would dim it.
 
 ### Registration desk: `.rd-*`
 
@@ -489,7 +500,7 @@ Match-decision visual suffixes are documented in [§4 Match cards](#match-cards-
 ## 6. Accessibility
 
 - **Contrast**: `--ink-4` is the floor at 4.7:1 on `--surface` (WCAG AA). For tournament-critical surfaces that must survive venue glare, use `--ink-1` (~18:1, AAA). Don't introduce new gray tokens without re-checking contrast.
-- **Keyboard**: every modal honors Escape via `useEscapeToClose`. The admin score editor supports `←` / `→` to navigate between matches **on the same shiaijo**: see [CLAUDE.md](CLAUDE.md) and the note in [admin_schedule_score_editor.jsx](web-mobile/js/admin_schedule_score_editor.jsx). When adding keyboard shortcuts, gate them on `!isTextEntry(e.target)` (defined in [ui.jsx](web-mobile/js/ui.jsx)) so they don't clobber inputs.
+- **Keyboard**: every modal honors Escape via `useEscapeToClose`. The admin score editor supports `←` / `→` to navigate between matches **on the same shiaijo**: see [CLAUDE.md](CLAUDE.md) and the note in [admin_schedule_score_editor.jsx](web-mobile/js/admin_schedule_score_editor.jsx). The court console adds `N` / `P` (highlight the next or previous match of the queue), `C` (call it to court) and `R` (start it): [admin_shiaijo_keys.jsx](web-mobile/js/admin_shiaijo_keys.jsx) owns the keys and when they stay quiet, and none of them may be a key of a score editor. The highlighted match has a navy frame (`.is-key-target`) with `C` and `R` drawn on its own buttons (`.keycap`), so it never rests on colour. When adding keyboard shortcuts, gate them on `!isTextEntry(e.target)` (defined in [ui.jsx](web-mobile/js/ui.jsx)) so they don't clobber inputs, and have a new letter key also ask `letterKeysOn()` ([letter_keys.jsx](web-mobile/js/letter_keys.jsx)), so the operator's **Keyboard letter shortcuts** switch turns it off too.
 - **Touch**: `@media (pointer: coarse)` blocks bump padding on dense controls. The internal floor is ≥ 36px on shared surfaces and ≥ 44px under coarse pointers: note that platform guidance (Apple HIG, WCAG 2.5.5 AAA) wants 44px universally; the 36px floor is a pragmatic choice for laptop-mouse admin surfaces, not a target to aim for. Test any new dense surface on a tablet before merging.
 - **Focus rings**: most buttons take a `2px solid var(--accent)` outline plus the `--focus-ring` token (a few draw the token alone), text-entry controls use the token, and plain `.input` draws its own 3px `--accent-soft` outline. Don't suppress `:focus-visible`: operators tab through forms. See §3 Rings.
 - **Motion**: every ambient animation is gated behind `prefers-reduced-motion: reduce`, but there is no single global block to add to. Gate any new animation as described in §3 Motion, with its keyframes in `styles.css`.

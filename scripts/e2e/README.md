@@ -129,7 +129,9 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             race with its echo (below)
     fixtures/shared-court.mjs  two competitions on one shiaijo and a moved
                             match: seeding, the competition picker, the Next
-                            card's From line, the Also waiting here line
+                            card's From line, the Also waiting here line, the
+                            question before a start ends a pause and its
+                            answers, and the reader of a row's projected time
     fixtures/self-run.mjs   a self-run tournament as a competitor meets it:
                             the public page's four doors to a match, Report
                             result and the overlay editors

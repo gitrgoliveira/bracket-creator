@@ -183,7 +183,7 @@ You are not asked when you enter a result for a match you never started, or when
 
 With no connection the question works as usual, and your answer is sent with the start.
 
-If you answered wrongly, tap [**Send back to queue**](#send-a-match-back-to-the-queue) on the match while it is still running. The answer is dropped with the start, and starting the match again asks again. Once the match has finished, it keeps the answer, also after a correction.
+If you answered wrongly, tap [**Send back to queue**](#send-a-match-back-to-the-queue) on the match while it is still running. The answer is dropped with the start, and starting the match again asks again. Once the match has finished, it keeps the answer, also after a correction. A wrong answer only changes the [projected times](#projected-start-times), which catch up as later matches are played.
 
 ### Match history
 

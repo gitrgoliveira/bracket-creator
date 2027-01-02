@@ -8,9 +8,10 @@
 //     Undo call takes it back.
 // The announcement knows nothing about matches, but the mark names it, so Undo
 // call takes both down, and a console takes it down once a match it showed as
-// called leaves scheduled, moves to another court or leaves the court's feed.
-// Any court console does so, whichever one called, after a reload too. An
-// announcement that ends or is dismissed never un-calls the match.
+// called leaves scheduled, moves to another court, leaves the court's feed or
+// has its call ended by the server. Any court console does so, whichever one
+// called, after a reload too. An announcement that ends or is dismissed never
+// un-calls the match.
 //
 // The page keeps withdrawCallRef and passes it in, because its court feed
 // handler, set up before this hook is called, calls it when a push names

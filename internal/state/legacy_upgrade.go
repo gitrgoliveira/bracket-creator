@@ -250,7 +250,7 @@ import (
 //     its own.
 //
 //   - pool-matches.csv / bracket.json matches RUNNING with no startedAt (every
-//     release up to v2.8.0 stored none) take their start from the stamps they
+//     release up to v2.8.1 stored none) take their start from the stamps they
 //     hold, below (upgradeStartedAtLocked): the closest time held, never one
 //     read off the clock. It is later than the real start where the result
 //     stamp moved since (a new kachinuki bout, a reopen) or, with no result

@@ -217,8 +217,9 @@ function mixesCompetitions(matches) {
     return matches.some((m) => (m.compId || "") !== first);
 }
 
-// `paceLookup` (court_pace.jsx) is handed to the Upcoming group only: its rows
-// show the estimated time beside the planned one.
+// `paceLookup` (court_pace.jsx) is handed to the Upcoming group, never the
+// Completed one: its rows show the estimated time beside the planned one (the
+// console's Later rows take it too).
 export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, paceLookup, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, noticeFor, onCall, callingKey, isCalled, startingKey, password }) {
     const renderRow = (m) => (
         <ShiaijoQueueRow

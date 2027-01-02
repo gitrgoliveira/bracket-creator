@@ -1,6 +1,6 @@
 // The operators' lists show the planned time and, when the shiaijo runs 5
-// minutes or more off it, the estimate beside it ("13:00 ~13:20"): Upcoming on
-// the court console, the Scores tab and the Tournament schedule rows. The
+// minutes or more off it, the estimate beside it ("13:00 ~13:20"): Upcoming and
+// Later on the court console, the Scores tab and the Tournament schedule rows. The
 // estimate is the one every other screen shows; the plan stays the time that is
 // edited, sorted by and opened.
 import React from 'react';
@@ -8,10 +8,13 @@ import { render, act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 import { StableInput } from '../../ui.jsx';
+// The real rule: the console splits its queue from its Later rows by it.
+import { hasBothSides } from '../../admin_helpers.jsx';
 import { readStylesheet, cssBlock } from '../helpers/source.js';
 
 const none = () => null;
-const withComp = (c) => (c.poolMatches || []).map((m) => ({ ...m, compId: c.id, compName: c.name }));
+const withComp = (c) => [...(c.poolMatches || []), ...(c.bracket?.rounds || []).flat()]
+  .map((m) => ({ ...m, compId: c.id, compName: c.name }));
 const STUBS = {
   AdminTopbar: ({ children }) => <div>{children}</div>,
   Breadcrumbs: none, CourtPicker: none, BracketTree: none, PoolsViewer: none, PlayerMultiFilter: none, StableInput,
@@ -19,7 +22,7 @@ const STUBS = {
   Icon: none,
   pluralize: (n, a, b) => `${n} ${n === 1 ? a : b}`,
   getScoreBtnClass: () => '',
-  hasBothSides: () => true,
+  hasBothSides,
   applyFilters: (list) => list,
   matchHighlightedBy: () => false,
   matchScoreStr: () => '',
@@ -185,6 +188,20 @@ describe('the court console', () => {
     expect(times(await show(SCORES, t()), SCORES, 'm2')).toEqual(['13:00', '~13:50']);
     cleanup();
     expect(times(await show(SCHEDULE, t()), SCHEDULE, 'm2')).toEqual(['13:00', '~13:50']);
+  });
+
+  it('a Later row shows both times, like the Upcoming rows above it', async () => {
+    // A final still waiting for its two semi-finals is listed under Later.
+    const final = match('m4', '13:20', { sideA: { name: 'Winner of r1-m0' }, sideB: { name: 'Winner of r1-m1' } });
+    const knockout = comp('c2', 'Afternoon Cup', [], {
+      format: 'knockout', bracket: { rounds: [[match('m2', '13:00'), match('m3', '13:10')], [final]] },
+    });
+    const c = await show(CONSOLE, tournamentOf([justBefore(), knockout]));
+    const later = c.querySelector('.shiaijo-pending .shiaijo-qrow');
+    expect(later.querySelector('.shiaijo-qrow__time').firstChild.textContent).toBe('13:20');
+    expect(estimateIn(later)).toBe('~13:40');
+    expect(spoken(later)).toMatch(/13:20 ?about 13:40/);
+    expect(times(c, CONSOLE, 'm3')).toEqual(['13:10', '~13:30']);
   });
 
   it('a finished row shows the plan alone', async () => {

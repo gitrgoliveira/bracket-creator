@@ -137,11 +137,11 @@ export function PaceTime({ display, fallback = null, ...rest }) {
     ) : fallback;
 }
 
-// PlanAndEstimate: both times of a match on the operators' lists (Upcoming on
-// the court console, the Scores tab, the Tournament schedule rows), such as
-// "13:00 ~13:20": the planned time as the host draws it (`children`), then the
-// projected one when there is one. The plan comes first and stays the one that
-// is edited, sorted by and saved.
+// PlanAndEstimate: both times of a match on the operators' lists (Upcoming and
+// Later on the court console, the Scores tab, the Tournament schedule rows),
+// such as "13:00 ~13:20": the planned time as the host draws it (`children`),
+// then the projected one when there is one. The plan comes first and stays the
+// one that is edited, sorted by and saved.
 export function PlanAndEstimate({ display, children }) {
     return <>{children}{display?.projected && <> <PaceTime display={display} /></>}</>;
 }

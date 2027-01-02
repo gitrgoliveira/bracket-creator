@@ -306,7 +306,7 @@ You cannot start a match that has no confirmed competitors. The Later heading le
 
 ## Projected start times
 
-When a shiai-jo runs 5 or more minutes ahead of or behind schedule, the court console's **Next** card shows a projected start time such as "~10:52" instead of the planned time. The **Upcoming** rows, the **Scores** tab and page, and the rows of the organiser's **Tournament schedule** show both times, such as "10:40 ~10:52". The first is the plan, the time you edit.
+When a shiai-jo runs 5 or more minutes ahead of or behind schedule, the court console's **Next** card shows a projected start time such as "~10:52" instead of the planned time. The **Upcoming** and **Later** rows, the **Scores** tab and page, and the rows of the organiser's **Tournament schedule** show both times, such as "10:40 ~10:52". The first is the plan, the time you edit.
 
 The app estimates the projected time from how far the shiai-jo has drifted from its plan, measuring every competition on the court:
 

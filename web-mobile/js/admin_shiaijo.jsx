@@ -1477,7 +1477,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                             const bronze = m.id === BRONZE_MATCH_ID;
                                             return (
                                                 <ShiaijoQueueRow key={matchKey(m)} m={m} pending
-                                                    slotLabel={slotLabelFor(m.compId)}
+                                                    paceLookup={paceLookup} slotLabel={slotLabelFor(m.compId)}
                                                     emptyNames={bronze ? bronzeLabelsFor(m.compId) : undefined} />
                                             );
                                         })}
